@@ -8,12 +8,16 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import cr.ac.utn.examenI.domain.model.Identifier
+import androidx.lifecycle.lifecycleScope
+import cr.ac.utn.examenI.domain.model.CliModel
 import cr.ac.utn.examenI.util.EXTRA_ID
 import cr.ac.utn.examenI.util.util
+import cr.ac.utn.examenI.viewmodel.CliViewModel
+import kotlinx.coroutines.launch
 
 class CliCrudActivity : AppCompatActivity() {
     private lateinit var txtId: EditText
@@ -33,6 +37,7 @@ class CliCrudActivity : AppCompatActivity() {
     private lateinit var chkDev: CheckBox
     private lateinit var chkMaint: CheckBox
 
+    private val viewModel: CliViewModel by viewModels()
     private var currentId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,6 +67,10 @@ class CliCrudActivity : AppCompatActivity() {
         chkDev = findViewById(R.id.chkDev)
         chkMaint = findViewById(R.id.chkMaint)
 
+        lifecycleScope.launch {
+            viewModel.fetchCatalog()
+        }
+
         currentId = intent.getStringExtra(EXTRA_ID)
         if (!currentId.isNullOrEmpty()) {
             loadExistingData(currentId!!)
@@ -73,36 +82,42 @@ class CliCrudActivity : AppCompatActivity() {
     }
 
     private fun loadExistingData(id: String) {
-        /*val item = CliViewModel.getById(id) ?: return
-        txtId.setText(item.id)
-        txtId.isEnabled = false
-        txtName.setText(item.name)
-        txtFirstName.setText(item.firstName)
-        txtLastName.setText(item.lastName)
-        txtPhone.setText(item.phone.toString())
-        txtEmail.setText(item.email)
-        txtAddress.setText(item.address)
-        txtCompanyName.setText(item.companyName)
-        txtCorporateId.setText(item.corporateId)
-        txtProvince.setText(item.province)
-        txtCanton.setText(item.canton)
-        txtDistrict.setText(item.district)
+        lifecycleScope.launch {
+            val item = viewModel.getById(id) ?: return@launch
+            txtId.setText(item.id)
+            txtId.isEnabled = false
+            txtName.setText(item.name)
+            txtFirstName.setText(item.firstName)
+            txtLastName.setText(item.lastName)
+            txtPhone.setText(if (item.phone > 0) item.phone.toString() else "")
+            txtEmail.setText(item.email)
+            txtAddress.setText(item.address)
+            txtCompanyName.setText(item.companyName)
+            txtCorporateId.setText(item.corporateId)
+            txtProvince.setText(item.province)
+            txtCanton.setText(item.canton)
+            txtDistrict.setText(item.district)
 
-        chkConsulting.isChecked = item.services.contains("Consultoría")
-        chkSupport.isChecked = item.services.contains("Soporte")
-        chkDev.isChecked = item.services.contains("Desarrollo")
-        chkMaint.isChecked = item.services.contains("Mantenimiento")*/
+            chkConsulting.isChecked = item.services.contains("Consultoría") || item.services.contains("Consultoria")
+            chkSupport.isChecked = item.services.contains("Soporte")
+            chkDev.isChecked = item.services.contains("Desarrollo")
+            chkMaint.isChecked = item.services.contains("Mantenimiento")
+        }
     }
 
     private fun doSave() {
         val id = txtId.text.toString().trim()
+        val name = txtName.text.toString().trim()
+        val firstName = txtFirstName.text.toString().trim()
+        val lastName = txtLastName.text.toString().trim()
+        val phone = txtPhone.text.toString().toIntOrNull() ?: 0
+        val email = txtEmail.text.toString().trim()
+        val address = txtAddress.text.toString().trim()
         val companyName = txtCompanyName.text.toString().trim()
         val corpId = txtCorporateId.text.toString().trim()
-
-        if (id.isEmpty() || companyName.isEmpty() || corpId.isEmpty()) {
-            Toast.makeText(this, "Por favor complete la identificación y datos de la empresa.", Toast.LENGTH_SHORT).show()
-            return
-        }
+        val province = txtProvince.text.toString().trim()
+        val canton = txtCanton.text.toString().trim()
+        val district = txtDistrict.text.toString().trim()
 
         val selectedServices = mutableListOf<String>()
         if (chkConsulting.isChecked) selectedServices.add("Consultoría")
@@ -110,34 +125,56 @@ class CliCrudActivity : AppCompatActivity() {
         if (chkDev.isChecked) selectedServices.add("Desarrollo")
         if (chkMaint.isChecked) selectedServices.add("Mantenimiento")
 
-        if (selectedServices.size > 0) {
-            Toast.makeText(this, "Debe seleccionar al menos un servicio", Toast.LENGTH_SHORT).show()
+        if (id.isEmpty() || companyName.isEmpty() || corpId.isEmpty()) {
+            Toast.makeText(this, "Por favor ingrese Cédula, Nombre de Empresa y Cédula Jurídica.", Toast.LENGTH_SHORT).show()
             return
         }
 
-
-
-        if (currentId.isNullOrEmpty()) {
-            if (null != null) {
-                Toast.makeText(this, getString(R.string.TextDuplicateData), Toast.LENGTH_SHORT).show()
-                return
-            }
-            //CliViewModel.save(item)
-        } else {
-            //CliViewModel.update(item)
+        if (selectedServices.isEmpty()) {
+            Toast.makeText(this, "Debe seleccionar al menos un servicio contratado.", Toast.LENGTH_SHORT).show()
+            return
         }
 
-        Toast.makeText(this, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
-        finish()
+        val model = CliModel(
+            id = id,
+            name = name,
+            firstName = firstName,
+            lastName = lastName,
+            phone = phone,
+            email = email,
+            address = address,
+            companyName = companyName,
+            corporateId = corpId,
+            province = province,
+            canton = canton,
+            district = district,
+            services = selectedServices.joinToString(", ")
+        )
+
+        lifecycleScope.launch {
+            val success = viewModel.save(model, currentId.isNullOrEmpty())
+            if (success) {
+                Toast.makeText(this@CliCrudActivity, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
+                finish()
+            } else {
+                Toast.makeText(this@CliCrudActivity, getString(R.string.TextSaveError), Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun doDelete() {
         val id = txtId.text.toString().trim()
         if (id.isEmpty()) return
         util.showDialogCondition(this, getString(R.string.TextDeleteQuestion)) {
-            //CliViewModel.delete(id)
-            Toast.makeText(this, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
-            finish()
+            lifecycleScope.launch {
+                val success = viewModel.delete(id)
+                if (success) {
+                    Toast.makeText(this@CliCrudActivity, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
+                    finish()
+                } else {
+                    Toast.makeText(this@CliCrudActivity, getString(R.string.TextDeleteError), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 

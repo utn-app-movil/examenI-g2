@@ -9,12 +9,16 @@ import android.widget.EditText
 import android.widget.Spinner
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import cr.ac.utn.examenI.domain.model.Identifier
+import androidx.lifecycle.lifecycleScope
+import cr.ac.utn.examenI.domain.model.InvModel
 import cr.ac.utn.examenI.util.EXTRA_ID
 import cr.ac.utn.examenI.util.util
+import cr.ac.utn.examenI.viewmodel.InvViewModel
+import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
 class InvCrudActivity : AppCompatActivity() {
@@ -32,8 +36,9 @@ class InvCrudActivity : AppCompatActivity() {
     private lateinit var txtUnitCost: EditText
     private lateinit var txtDateTime: EditText
 
+    private val viewModel: InvViewModel by viewModels()
     private var currentId: String? = null
-    private val suppliers = arrayOf("Proveedor A", "Proveedor B", "Proveedor C")
+    private var suppliers = mutableListOf("Proveedor A", "Proveedor B", "Proveedor C")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,9 +64,16 @@ class InvCrudActivity : AppCompatActivity() {
         txtUnitCost = findViewById(R.id.txtUnitCost)
         txtDateTime = findViewById(R.id.txtDateTime)
 
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, suppliers)
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        spnSupplier.adapter = adapter
+        updateSupplierSpinner()
+
+        lifecycleScope.launch {
+            val fetched = viewModel.fetchCatalog()
+            if (fetched.isNotEmpty()) {
+                suppliers.clear()
+                suppliers.addAll(fetched)
+                updateSupplierSpinner()
+            }
+        }
 
         currentId = intent.getStringExtra(EXTRA_ID)
         if (!currentId.isNullOrEmpty()) {
@@ -75,73 +87,98 @@ class InvCrudActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnCancel).setOnClickListener { finish() }
     }
 
+    private fun updateSupplierSpinner() {
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, suppliers)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spnSupplier.adapter = adapter
+    }
+
     private fun loadExistingData(id: String) {
-        txtId.setText(txtProductCode.text.toString())
-        txtProductCode.setText(id)
-        /*val item = InvViewModel.getById(id) ?: return
-        txtId.setText(item.id)
-        txtId.isEnabled = false
-        txtName.setText(item.name)
-        txtFirstName.setText(item.firstName)
-        txtLastName.setText(item.lastName)
-        txtPhone.setText(item.phone.toString())
-        txtEmail.setText(item.email)
-        txtAddress.setText(item.address)
-        txtProductCode.setText(item.productCode)
-        txtProductName.setText(item.productName)
-        txtQuantity.setText(item.quantity.toString())
-        val pos = suppliers.indexOf(item.supplier)
-        if (pos >= 0) spnSupplier.setSelection(pos)
-        txtUnitCost.setText(item.unitCost.toString())
-        txtDateTime.setText(util.formatDateTime(item.entryDateTime))*/
+        lifecycleScope.launch {
+            val item = viewModel.getById(id) ?: return@launch
+            txtId.setText(item.id)
+            txtId.isEnabled = false
+            txtName.setText(item.name)
+            txtFirstName.setText(item.firstName)
+            txtLastName.setText(item.lastName)
+            txtPhone.setText(if (item.phone > 0) item.phone.toString() else "")
+            txtEmail.setText(item.email)
+            txtAddress.setText(item.address)
+            txtProductCode.setText(item.productCode)
+            txtProductName.setText(item.productName)
+            txtQuantity.setText(item.quantity.toString())
+            val pos = suppliers.indexOf(item.supplier)
+            if (pos >= 0) spnSupplier.setSelection(pos)
+            txtUnitCost.setText(item.unitCost.toString())
+            txtDateTime.setText(item.entryDateTime)
+        }
     }
 
     private fun doSave() {
         val id = txtId.text.toString().trim()
         val name = txtName.text.toString().trim()
-        val prodCode = txtProductCode.text.toString().trim()
-        val prodName = txtProductName.text.toString().trim()
-        val qty = txtQuantity.text.toString().toIntOrNull() ?: 0
+        val firstName = txtFirstName.text.toString().trim()
+        val lastName = txtLastName.text.toString().trim()
+        val phone = txtPhone.text.toString().toIntOrNull() ?: 0
+        val email = txtEmail.text.toString().trim()
+        val address = txtAddress.text.toString().trim()
+        val productCode = txtProductCode.text.toString().trim()
+        val productName = txtProductName.text.toString().trim()
+        val quantity = txtQuantity.text.toString().toIntOrNull() ?: 0
+        val supplier = spnSupplier.selectedItem?.toString() ?: ""
+        val unitCost = txtUnitCost.text.toString().toDoubleOrNull() ?: 0.0
         val dateTimeStr = txtDateTime.text.toString().trim()
 
-        if (id.isEmpty() || name.isEmpty() || prodCode.isEmpty() || prodName.isEmpty()) {
-            Toast.makeText(this, "Por favor complete los campos requeridos.", Toast.LENGTH_SHORT).show()
+        if (id.isEmpty() || productCode.isEmpty() || productName.isEmpty()) {
+            Toast.makeText(this, "Por favor complete Cédula, Código de Producto y Nombre.", Toast.LENGTH_SHORT).show()
             return
         }
 
-        if (qty <= 0) {
+        if (quantity <= 0) {
             Toast.makeText(this, "La cantidad debe ser mayor a 0.", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val dt = util.parseStringToDateTimeModern(dateTimeStr)
-        if (dt == null || dt.isAfter(LocalDateTime.now())) {
-            Toast.makeText(this, "La fecha debe ser menor o igual a la actual.", Toast.LENGTH_SHORT).show()
-            return
-        }
+        val model = InvModel(
+            id = id,
+            name = name,
+            firstName = firstName,
+            lastName = lastName,
+            phone = phone,
+            email = email,
+            address = address,
+            productCode = productCode,
+            productName = productName,
+            quantity = quantity,
+            supplier = supplier,
+            unitCost = unitCost,
+            entryDateTime = dateTimeStr
+        )
 
-
-        if (currentId.isNullOrEmpty()) {
-            if (null != null) {
-                Toast.makeText(this, getString(R.string.TextDuplicateData), Toast.LENGTH_SHORT).show()
-                return
+        lifecycleScope.launch {
+            val success = viewModel.save(model, currentId.isNullOrEmpty())
+            if (success) {
+                Toast.makeText(this@InvCrudActivity, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
+                finish()
+            } else {
+                Toast.makeText(this@InvCrudActivity, getString(R.string.TextSaveError), Toast.LENGTH_SHORT).show()
             }
-            //InvViewModel.save(item)
-        } else {
-            //InvViewModel.update(item)
         }
-
-        Toast.makeText(this, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
-        finish()
     }
 
     private fun doDelete() {
         val id = txtId.text.toString().trim()
         if (id.isEmpty()) return
         util.showDialogCondition(this, getString(R.string.TextDeleteQuestion)) {
-            //InvViewModel.delete(id)
-            Toast.makeText(this, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
-            finish()
+            lifecycleScope.launch {
+                val success = viewModel.delete(id)
+                if (success) {
+                    Toast.makeText(this@InvCrudActivity, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
+                    finish()
+                } else {
+                    Toast.makeText(this@InvCrudActivity, getString(R.string.TextDeleteError), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 

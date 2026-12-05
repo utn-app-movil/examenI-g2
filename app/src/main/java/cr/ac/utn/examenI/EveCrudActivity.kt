@@ -9,11 +9,16 @@ import android.widget.EditText
 import android.widget.Spinner
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import cr.ac.utn.examenI.domain.model.EveModel
 import cr.ac.utn.examenI.util.EXTRA_ID
 import cr.ac.utn.examenI.util.util
+import cr.ac.utn.examenI.viewmodel.EveViewModel
+import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
 class EveCrudActivity : AppCompatActivity() {
@@ -30,8 +35,9 @@ class EveCrudActivity : AppCompatActivity() {
     private lateinit var spnEventType: Spinner
     private lateinit var txtDateTime: EditText
 
+    private val viewModel: EveViewModel by viewModels()
     private var currentId: String? = null
-    private val eventTypes = arrayOf("Teatro", "Cine", "Concierto")
+    private var eventTypes = mutableListOf("Teatro", "Cine", "Concierto", "Conferencia")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,9 +62,16 @@ class EveCrudActivity : AppCompatActivity() {
         spnEventType = findViewById(R.id.spnEventType)
         txtDateTime = findViewById(R.id.txtDateTime)
 
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, eventTypes)
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        spnEventType.adapter = adapter
+        updateSpinner()
+
+        lifecycleScope.launch {
+            val fetched = viewModel.fetchCatalog()
+            if (fetched.isNotEmpty()) {
+                eventTypes.clear()
+                eventTypes.addAll(fetched)
+                updateSpinner()
+            }
+        }
 
         currentId = intent.getStringExtra(EXTRA_ID)
         if (!currentId.isNullOrEmpty()) {
@@ -72,73 +85,101 @@ class EveCrudActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnCancel).setOnClickListener { finish() }
     }
 
+    private fun updateSpinner() {
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, eventTypes)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spnEventType.adapter = adapter
+    }
+
     private fun loadExistingData(id: String) {
-        /*val item = EveViewModel.getById(id) ?: return
-        txtId.setText(item.id)
-        txtId.isEnabled = false
-        txtName.setText(item.name)
-        txtFirstName.setText(item.firstName)
-        txtLastName.setText(item.lastName)
-        txtPhone.setText(item.phone.toString())
-        txtEmail.setText(item.email)
-        txtAddress.setText(item.address)
-        txtInstitution.setText(item.institution)
-        txtVenue.setText(item.venue)
-        txtSeatNum.setText(item.seatNumber)
-        val pos = eventTypes.indexOf(item.eventType)
-        if (pos >= 0) spnEventType.setSelection(pos)
-        txtDateTime.setText(util.formatDateTime(item.eventDateTime))*/
+        lifecycleScope.launch {
+            val item = viewModel.getById(id) ?: return@launch
+            txtId.setText(item.id)
+            txtId.isEnabled = false
+            txtName.setText(item.name)
+            txtFirstName.setText(item.firstName)
+            txtLastName.setText(item.lastName)
+            txtPhone.setText(if (item.phone > 0) item.phone.toString() else "")
+            txtEmail.setText(item.email)
+            txtAddress.setText(item.address)
+            txtInstitution.setText(item.institution)
+            txtVenue.setText(item.venue)
+            txtSeatNum.setText(item.seatNumber)
+            val pos = eventTypes.indexOf(item.eventType)
+            if (pos >= 0) spnEventType.setSelection(pos)
+            txtDateTime.setText(item.eventDateTime)
+        }
     }
 
     private fun doSave() {
         val id = txtId.text.toString().trim()
         val name = txtName.text.toString().trim()
+        val firstName = txtFirstName.text.toString().trim()
+        val lastName = txtLastName.text.toString().trim()
+        val phone = txtPhone.text.toString().toIntOrNull() ?: 0
+        val email = txtEmail.text.toString().trim()
+        val address = txtAddress.text.toString().trim()
+        val institution = txtInstitution.text.toString().trim()
         val venue = txtVenue.text.toString().trim()
         val seat = txtSeatNum.text.toString().trim()
+        val eventType = spnEventType.selectedItem?.toString() ?: ""
+        val dateTimeStr = txtDateTime.text.toString().trim()
 
         if (id.isEmpty() || name.isEmpty() || venue.isEmpty() || seat.isEmpty()) {
             Toast.makeText(this, "Por favor complete todos los campos requeridos.", Toast.LENGTH_SHORT).show()
             return
         }
 
-        // Unique seat per event validation
-        val existingWithSeat = false //EveViewModel.getAll().any { it.venue.equals(venue, ignoreCase = true) && it.seatNumber.equals(seat, ignoreCase = true) && it.id != id }
-        if (existingWithSeat) {
-            Toast.makeText(this, "El número de asiento ya está ocupado para este evento/lugar.", Toast.LENGTH_SHORT).show()
+        val dt = util.parseStringToDateTimeModern(dateTimeStr)
+        if (dt == null) {
+            Toast.makeText(this, "Formato de fecha y hora inválido (yyyy-MM-dd HH:mm)", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val dt = util.parseStringToDateTimeModern(txtDateTime.text.toString().trim()) ?: LocalDateTime.now()
-
-        val asistentes = seat.toIntOrNull() ?: 0
-        val capacidad = 100
-        if (asistentes > capacidad) {
-            Toast.makeText(this, "Aforo disponible", Toast.LENGTH_SHORT).show()
+        if (!dt.isAfter(LocalDateTime.now())) {
+            Toast.makeText(this, "La fecha del evento debe ser posterior a la actual.", Toast.LENGTH_SHORT).show()
+            return
         }
 
+        val model = EveModel(
+            id = id,
+            name = name,
+            firstName = firstName,
+            lastName = lastName,
+            phone = phone,
+            email = email,
+            address = address,
+            institution = institution,
+            venue = venue,
+            seatNumber = seat,
+            eventType = eventType,
+            eventDateTime = dateTimeStr
+        )
 
-
-        if (currentId.isNullOrEmpty()) {
-            if (null != null) {
-                Toast.makeText(this, getString(R.string.TextDuplicateData), Toast.LENGTH_SHORT).show()
-                return
+        lifecycleScope.launch {
+            val success = viewModel.save(model, currentId.isNullOrEmpty())
+            if (success) {
+                Toast.makeText(this@EveCrudActivity, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
+                finish()
+            } else {
+                Toast.makeText(this@EveCrudActivity, getString(R.string.TextSaveError), Toast.LENGTH_SHORT).show()
             }
-            //EveViewModel.save(item)
-        } else {
-            //EveViewModel.update(item)
         }
-
-        Toast.makeText(this, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
-        finish()
     }
 
     private fun doDelete() {
         val id = txtId.text.toString().trim()
         if (id.isEmpty()) return
         util.showDialogCondition(this, getString(R.string.TextDeleteQuestion)) {
-            //EveViewModel.delete(id)
-            Toast.makeText(this, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
-            finish()
+            lifecycleScope.launch {
+                val success = viewModel.delete(id)
+                if (success) {
+                    Toast.makeText(this@EveCrudActivity, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
+                    finish()
+                } else {
+                    Toast.makeText(this@EveCrudActivity, getString(R.string.TextDeleteError), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 

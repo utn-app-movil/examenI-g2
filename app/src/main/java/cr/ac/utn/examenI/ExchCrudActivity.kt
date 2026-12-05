@@ -11,11 +11,16 @@ import android.widget.EditText
 import android.widget.Spinner
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import cr.ac.utn.examenI.domain.model.ExchModel
 import cr.ac.utn.examenI.util.EXTRA_ID
 import cr.ac.utn.examenI.util.util
+import cr.ac.utn.examenI.viewmodel.ExchViewModel
+import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
 class ExchCrudActivity : AppCompatActivity() {
@@ -33,8 +38,9 @@ class ExchCrudActivity : AppCompatActivity() {
     private lateinit var txtTotalAmountToPay: EditText
     private lateinit var txtDateTime: EditText
 
+    private val viewModel: ExchViewModel by viewModels()
     private var currentId: String? = null
-    private val currencies = arrayOf("USD", "CRC")
+    private var currencies = mutableListOf("USD", "CRC", "EUR")
     private val banks = arrayOf("BCR", "BNC", "BAC")
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,9 +67,7 @@ class ExchCrudActivity : AppCompatActivity() {
         txtTotalAmountToPay = findViewById(R.id.txtTotalAmountToPay)
         txtDateTime = findViewById(R.id.txtDateTime)
 
-        val adapterCurr = ArrayAdapter(this, android.R.layout.simple_spinner_item, currencies)
-        adapterCurr.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        spnCurrencyType.adapter = adapterCurr
+        updateCurrencySpinner()
 
         val adapterBank = ArrayAdapter(this, android.R.layout.simple_spinner_item, banks)
         adapterBank.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
@@ -77,6 +81,15 @@ class ExchCrudActivity : AppCompatActivity() {
         txtExchangeRate.addTextChangedListener(watcher)
         txtAmountToExchange.addTextChangedListener(watcher)
 
+        lifecycleScope.launch {
+            val fetched = viewModel.fetchCatalog()
+            if (fetched.isNotEmpty()) {
+                currencies.clear()
+                currencies.addAll(fetched)
+                updateCurrencySpinner()
+            }
+        }
+
         currentId = intent.getStringExtra(EXTRA_ID)
         if (!currentId.isNullOrEmpty()) {
             loadExistingData(currentId!!)
@@ -89,77 +102,106 @@ class ExchCrudActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnCancel).setOnClickListener { finish() }
     }
 
+    private fun updateCurrencySpinner() {
+        val adapterCurr = ArrayAdapter(this, android.R.layout.simple_spinner_item, currencies)
+        adapterCurr.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spnCurrencyType.adapter = adapterCurr
+    }
+
     private fun calculateTotal() {
         val rate = txtExchangeRate.text.toString().toDoubleOrNull() ?: 0.0
         val amount = txtAmountToExchange.text.toString().toDoubleOrNull() ?: 0.0
         val total = rate * amount
-        txtTotalAmountToPay.setText(total.toString())
+        txtTotalAmountToPay.setText(String.format("%.2f", total))
     }
 
     private fun loadExistingData(id: String) {
-        /*val item = ExchViewModel.getById(id) ?: return
-        txtId.setText(item.id)
-        txtId.isEnabled = false
-        txtName.setText(item.name)
-        txtFirstName.setText(item.firstName)
-        txtLastName.setText(item.lastName)
-        txtPhone.setText(item.phone.toString())
-        txtEmail.setText(item.email)
-        txtAddress.setText(item.address)
-        txtExchangeRate.setText(item.exchangeRate.toString())
-        txtAmountToExchange.setText(item.amountToExchange.toString())
-        val posCurr = currencies.indexOf(item.currencyType)
-        if (posCurr >= 0) spnCurrencyType.setSelection(posCurr)
-        val posBank = banks.indexOf(item.bank)
-        if (posBank >= 0) spnBank.setSelection(posBank)
-        txtTotalAmountToPay.setText(item.totalAmountToPay.toString())
-        txtDateTime.setText(util.formatDateTime(item.exchangeDateTime))*/
+        lifecycleScope.launch {
+            val item = viewModel.getById(id) ?: return@launch
+            txtId.setText(item.id)
+            txtId.isEnabled = false
+            txtName.setText(item.name)
+            txtFirstName.setText(item.firstName)
+            txtLastName.setText(item.lastName)
+            txtPhone.setText(if (item.phone > 0) item.phone.toString() else "")
+            txtEmail.setText(item.email)
+            txtAddress.setText(item.address)
+            txtExchangeRate.setText(item.exchangeRate.toString())
+            txtAmountToExchange.setText(item.amountToExchange.toString())
+            val posCurr = currencies.indexOf(item.currencyType)
+            if (posCurr >= 0) spnCurrencyType.setSelection(posCurr)
+            val posBank = banks.indexOf(item.bank)
+            if (posBank >= 0) spnBank.setSelection(posBank)
+            txtTotalAmountToPay.setText(item.totalAmountToPay.toString())
+            txtDateTime.setText(item.exchangeDateTime)
+        }
     }
 
     private fun doSave() {
         val id = txtId.text.toString().trim()
         val name = txtName.text.toString().trim()
+        val firstName = txtFirstName.text.toString().trim()
+        val lastName = txtLastName.text.toString().trim()
+        val phone = txtPhone.text.toString().toIntOrNull() ?: 0
+        val email = txtEmail.text.toString().trim()
+        val address = txtAddress.text.toString().trim()
         val rate = txtExchangeRate.text.toString().toDoubleOrNull() ?: 0.0
         val amount = txtAmountToExchange.text.toString().toDoubleOrNull() ?: 0.0
+        val currencyType = spnCurrencyType.selectedItem?.toString() ?: ""
+        val bank = spnBank.selectedItem?.toString() ?: ""
+        val total = rate * amount
         val dateTimeStr = txtDateTime.text.toString().trim()
 
-        if (id.isEmpty() || name.isEmpty() || rate <= 0.0 || amount <= 0.0) {
-            Toast.makeText(this, "Por favor complete los campos requeridos con valores válidos.", Toast.LENGTH_SHORT).show()
+        if (id.isEmpty() || name.isEmpty()) {
+            Toast.makeText(this, "Por favor ingrese Cédula y Nombre.", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val dt = util.parseStringToDateTimeModern(dateTimeStr)
-        if (dt == null || dt.isAfter(LocalDateTime.now())) {
-            Toast.makeText(this, "La fecha debe ser menor o igual a la actual.", Toast.LENGTH_SHORT).show()
+        if (rate <= 0.0 || amount <= 0.0) {
+            Toast.makeText(this, "El tipo de cambio y el monto deben ser mayores a 0.", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val total = (amount * rate).toInt().toDouble()
-        txtTotalAmountToPay.setText(total.toString())
+        val model = ExchModel(
+            id = id,
+            name = name,
+            firstName = firstName,
+            lastName = lastName,
+            phone = phone,
+            email = email,
+            address = address,
+            exchangeRate = rate,
+            amountToExchange = amount,
+            currencyType = currencyType,
+            bank = bank,
+            totalAmountToPay = total,
+            exchangeDateTime = dateTimeStr
+        )
 
-
-
-        if (currentId.isNullOrEmpty()) {
-            if (null != null) {
-                Toast.makeText(this, getString(R.string.TextDuplicateData), Toast.LENGTH_SHORT).show()
-                return
+        lifecycleScope.launch {
+            val success = viewModel.save(model, currentId.isNullOrEmpty())
+            if (success) {
+                Toast.makeText(this@ExchCrudActivity, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
+                finish()
+            } else {
+                Toast.makeText(this@ExchCrudActivity, getString(R.string.TextSaveError), Toast.LENGTH_SHORT).show()
             }
-            //ExchViewModel.save(item)
-        } else {
-            //ExchViewModel.update(item)
         }
-
-        Toast.makeText(this, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
-        finish()
     }
 
     private fun doDelete() {
         val id = txtId.text.toString().trim()
         if (id.isEmpty()) return
         util.showDialogCondition(this, getString(R.string.TextDeleteQuestion)) {
-            //ExchViewModel.delete(id)
-            Toast.makeText(this, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
-            finish()
+            lifecycleScope.launch {
+                val success = viewModel.delete(id)
+                if (success) {
+                    Toast.makeText(this@ExchCrudActivity, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
+                    finish()
+                } else {
+                    Toast.makeText(this@ExchCrudActivity, getString(R.string.TextDeleteError), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 

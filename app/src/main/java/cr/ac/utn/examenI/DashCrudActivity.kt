@@ -7,11 +7,16 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import cr.ac.utn.examenI.domain.model.DashModel
 import cr.ac.utn.examenI.util.EXTRA_ID
 import cr.ac.utn.examenI.util.util
+import cr.ac.utn.examenI.viewmodel.DashViewModel
+import kotlinx.coroutines.launch
 
 class DashCrudActivity : AppCompatActivity() {
     private lateinit var txtId: EditText
@@ -25,6 +30,7 @@ class DashCrudActivity : AppCompatActivity() {
     private lateinit var txtMonth: EditText
     private lateinit var txtYear: EditText
 
+    private val viewModel: DashViewModel by viewModels()
     private var currentId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,6 +54,10 @@ class DashCrudActivity : AppCompatActivity() {
         txtMonth = findViewById(R.id.txtMonth)
         txtYear = findViewById(R.id.txtYear)
 
+        lifecycleScope.launch {
+            viewModel.fetchCatalog()
+        }
+
         currentId = intent.getStringExtra(EXTRA_ID)
         if (!currentId.isNullOrEmpty()) {
             loadExistingData(currentId!!)
@@ -59,24 +69,31 @@ class DashCrudActivity : AppCompatActivity() {
     }
 
     private fun loadExistingData(id: String) {
-        /*val item = DashViewModel.getById(id) ?: return
-        txtId.setText(item.id)
-        txtId.isEnabled = false
-        txtName.setText(item.name)
-        txtFirstName.setText(item.firstName)
-        txtLastName.setText(item.lastName)
-        txtPhone.setText(item.phone.toString())
-        txtEmail.setText(item.email)
-        txtAddress.setText(item.address)
-        txtContributionsTotal.setText(item.contributionsTotal.toString())
-        txtMonth.setText(item.month.toString())
-        txtYear.setText(item.year.toString())*/
+        lifecycleScope.launch {
+            val item = viewModel.getById(id) ?: return@launch
+            txtId.setText(item.id)
+            txtId.isEnabled = false
+            txtName.setText(item.name)
+            txtFirstName.setText(item.firstName)
+            txtLastName.setText(item.lastName)
+            txtPhone.setText(if (item.phone > 0) item.phone.toString() else "")
+            txtEmail.setText(item.email)
+            txtAddress.setText(item.address)
+            txtContributionsTotal.setText(item.contributionsTotal.toString())
+            txtMonth.setText(item.month.toString())
+            txtYear.setText(item.year.toString())
+        }
     }
 
     private fun doSave() {
         val id = txtId.text.toString().trim()
         val name = txtName.text.toString().trim()
-        val total = -(txtContributionsTotal.text.toString().toDoubleOrNull() ?: 0.0)
+        val firstName = txtFirstName.text.toString().trim()
+        val lastName = txtLastName.text.toString().trim()
+        val phone = txtPhone.text.toString().toIntOrNull() ?: 0
+        val email = txtEmail.text.toString().trim()
+        val address = txtAddress.text.toString().trim()
+        val total = txtContributionsTotal.text.toString().toDoubleOrNull() ?: 0.0
         val monthVal = txtMonth.text.toString().toIntOrNull() ?: 1
         val yearVal = txtYear.text.toString().toIntOrNull() ?: 2025
 
@@ -85,39 +102,53 @@ class DashCrudActivity : AppCompatActivity() {
             return
         }
 
-        if (monthVal < 0 || monthVal > 11) {
-            Toast.makeText(this, "Mes debe estar entre 1 y 12.", Toast.LENGTH_SHORT).show()
+        if (monthVal < 1 || monthVal > 12) {
+            Toast.makeText(this, "El mes debe estar entre 1 y 12.", Toast.LENGTH_SHORT).show()
             return
         }
 
-        // Unique combination of person + month + year
-        val duplicateCombo = false /*DashViewModel.getAll().any {
-            it.id == id && it.month == monthVal && it.year == yearVal && currentId.isNullOrEmpty()
-        }*/
-        if (duplicateCombo) {
-            Toast.makeText(this, "Ya existe un registro para esta persona en el mes $monthVal/$yearVal.", Toast.LENGTH_SHORT).show()
+        if (total < 0) {
+            Toast.makeText(this, "El total de contribuciones no puede ser negativo.", Toast.LENGTH_SHORT).show()
             return
         }
 
+        val model = DashModel(
+            id = id,
+            name = name,
+            firstName = firstName,
+            lastName = lastName,
+            phone = phone,
+            email = email,
+            address = address,
+            contributionsTotal = total,
+            month = monthVal,
+            year = yearVal
+        )
 
-
-        if (currentId.isNullOrEmpty()) {
-            //DashViewModel.save(item)
-        } else {
-            //DashViewModel.update(item)
+        lifecycleScope.launch {
+            val success = viewModel.save(model, currentId.isNullOrEmpty())
+            if (success) {
+                Toast.makeText(this@DashCrudActivity, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
+                finish()
+            } else {
+                Toast.makeText(this@DashCrudActivity, getString(R.string.TextSaveError), Toast.LENGTH_SHORT).show()
+            }
         }
-
-        Toast.makeText(this, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
-        finish()
     }
 
     private fun doDelete() {
         val id = txtId.text.toString().trim()
         if (id.isEmpty()) return
         util.showDialogCondition(this, getString(R.string.TextDeleteQuestion)) {
-            //DashViewModel.delete(id)
-            Toast.makeText(this, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
-            finish()
+            lifecycleScope.launch {
+                val success = viewModel.delete(id)
+                if (success) {
+                    Toast.makeText(this@DashCrudActivity, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
+                    finish()
+                } else {
+                    Toast.makeText(this@DashCrudActivity, getString(R.string.TextDeleteError), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 
