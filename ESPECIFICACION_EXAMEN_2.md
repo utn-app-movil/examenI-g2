@@ -17,14 +17,17 @@ graph TD
 ```
 
 ### Principios de Operación:
-1. **Sincronización Inicial de Sesión (Bootstrap)**: Al autenticarse el usuario en la pantalla de Logueo (`LoginActivity`), se consumen los datos de sesión y catálogos globales primarios (ej: Provincias/Tipos de cambio) y se persisten en tablas locales de **Room**.
+1. **Sincronización Inicial de Sesión (Bootstrap)**: Al autenticarse el usuario en la pantalla de Logueo (`LoginActivity`), se consumen los datos de sesión y los **catálogos globales primarios**:
+   - **Tipos de Cambio / Monedas** (CRC, USD, EUR con sus tasas oficiales).
+   - **Catálogo Territorial Completo** (Provincias, Cantones y Distritos).
+   Ambos se persisten inmediatamente en tablas locales de **Room**.
 2. **Carga Automática de Catálogos por Actividad**: 
    > ⚠️ **REQUERIMIENTO OBLIGATORIO**: Una vez iniciada la sesión, **al iniciar la pantalla de cada actividad** (ya sea `ListActivity` o `CrudActivity`), la aplicación **DEBE realizar una llamada a la API REST** para obtener la información actualizada del catálogo maestro correspondiente a dicha actividad (tomando como referencia la matriz de la **Sección 3**). 
    > 
-   > Los datos recibidos de la API REST se guardan/actualizan en las tablas de **Room** (`@Upsert`), y la interfaz de usuario (Spinners, CheckBoxes, AutoComplete) lee e ilustra la información observando la base de datos de Room.
+   > Los datos recibidos de la API REST se guardan/actualizan en las tablas de **Room** (`@Upsert`), y la interfaz de usuario (Spinners/DropdownLists, CheckBoxes, AutoComplete) lee e ilustra la información observando la base de datos de Room.
 3. **Listado con Filtros (`ListActivity`)**:
    - Observa la base de datos Room mediante `Flow` / `LiveData`.
-   - Incluye controles UI para filtrado (por nombre, fecha, categoría o estado).
+   - Incluye controles UI para filtrado (por nombre, fecha, categoría o provincia/ubicación).
    - Realiza sincronización en segundo plano con `GET /api/{modulo}` para refrescar la base de datos local.
 4. **Mantenimiento CRUD (`CrudActivity`)**:
    - Las operaciones de creación (`POST`), edición (`PUT`) y eliminación (`DELETE`) ejecutan primero la petición a la API REST.
@@ -37,8 +40,8 @@ graph TD
 ### Requerimientos Funcionales:
 - Formulario de entrada con campos de **Usuario / Correo** y **Contraseña**.
 - Validación de campos requeridos antes de enviar la petición.
-- Consumo del servicio de autenticación REST API.
-- Guardado de la sesión y catálogos en Room al autenticarse exitosamente.
+- Consumo del servicio de autenticación REST API (`POST /api/auth/login`).
+- Guardado de la sesión y catálogos globales (**Tipos de Cambio** + **Provincias, Cantones y Distritos**) en Room al autenticarse exitosamente.
 
 ### Endpoint API REST:
 - **POST** `/api/auth/login`
@@ -63,24 +66,89 @@ graph TD
   },
   "catalogs": {
     "currencies": [
-      { "code": "CRC", "rate": 1.0 },
-      { "code": "USD", "rate": 515.50 }
+      { "code": "CRC", "name": "Colón Costarricense", "rate": 1.0 },
+      { "code": "USD", "name": "Dólar Estadounidense", "rate": 515.50 },
+      { "code": "EUR", "name": "Euro", "rate": 560.25 }
+    ],
+    "provinces": [
+      {
+        "id": "1",
+        "name": "San José",
+        "cantons": [
+          {
+            "id": "101",
+            "name": "San José Central",
+            "districts": [
+              { "id": "10101", "name": "Carmen" },
+              { "id": "10102", "name": "Merced" },
+              { "id": "10103", "name": "Catedral" }
+            ]
+          },
+          {
+            "id": "102",
+            "name": "Escazú",
+            "districts": [
+              { "id": "10201", "name": "Escazú Centro" },
+              { "id": "10202", "name": "San Antonio" },
+              { "id": "10203", "name": "San Rafael" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "2",
+        "name": "Alajuela",
+        "cantons": [
+          {
+            "id": "201",
+            "name": "Alajuela Central",
+            "districts": [
+              { "id": "20101", "name": "Alajuela" },
+              { "id": "20102", "name": "San José" }
+            ]
+          }
+        ]
+      }
     ]
   }
 }
 ```
 
-### Persistencia Local en Room:
+### Persistencia Local en Room al Iniciar Sesión:
 - **Tabla `user_session`**: Almacena `token`, `userId`, `name`, `email` y `role`.
-- **Tabla `master_catalogs`**: Almacena los catálogos clave-valor y tipos de cambio descargados.
+- **Tabla `tbl_tasas_cambio`**: Almacena los códigos de moneda (`code`), nombre (`name`) y tasa oficial de cambio (`rate`).
+- **Tablas `tbl_provincias`, `tbl_cantones`, `tbl_distritos`**: Almacenan la jerarquía territorial completa.
 
 ---
 
-## 🗺️ 2.1. Especificación del Catálogo Territorial (Provincias, Cantones y Distritos)
+## 💵 2.1. Especificación del Catálogo de Tipo de Cambio / Monedas
+
+Para módulos que realizan conversiones financieras o cobros en diferentes monedas (ej: Cambio de Divisas `Exch`, Productos `Prod`, Alquileres `Rent`, Envíos `Ship`, Planilla `Pay`), la aplicación obtiene y almacena las tasas de cambio oficial en Room.
+
+### Endpoint API REST dedicado (sincronización periódica):
+- **GET** `/api/currencies/rates`
+
+### Estructura de Tabla en Room:
+```kotlin
+@Entity(tableName = "tbl_tasas_cambio")
+data class CurrencyRateEntity(
+    @PrimaryKey val code: String, // ej: "CRC", "USD", "EUR"
+    val name: String,             // ej: "Dólar Estadounidense"
+    val rate: Double              // Tasa oficial de cambio respecto a la moneda base (CRC)
+)
+```
+
+### Uso Práctico en las Activities:
+- **DropdownList de Monedas**: Los DropdownLists/Spinners de selección de moneda se cargan desde `tbl_tasas_cambio` en Room.
+- **Cálculo Automático**: Al cambiar la moneda de origen/destino o monto, la app realiza la conversión multiplicando/dividiendo por el valor `rate` guardado en Room.
+
+---
+
+## 🗺️ 2.2. Especificación del Catálogo Territorial (Provincias, Cantones y Distritos)
 
 Para la gestión de direcciones y ubicaciones geográficas en módulos como Clientes (`Cli`), Envíos (`Ship`), Alquileres (`Rent`), Eventos (`Eve`) y Lecturas de Agua (`Wat`), se requiere la descarga y persistencia del **Catálogo Territorial Completo**.
 
-### Endpoint API REST dedicado:
+### Endpoint API REST dedicado (sincronización periódica):
 - **GET** `/api/territory/hierarchy`
 
 ### Estructura de Tablas en Room:
@@ -126,10 +194,12 @@ data class DistrictEntity(
 )
 ```
 
-### Uso Práctico en las Activities (Spinners en Cascadas):
-1. **Spinner Provincias**: Observa `tbl_provincias` desde Room con `getAllProvinces()`.
-2. **Spinner Cantones**: Al seleccionar una provincia, filtra `tbl_cantones` desde Room con `getCantonsByProvince(provinceId)`.
-3. **Spinner Distritos**: Al seleccionar un cantón, filtra `tbl_distritos` desde Room con `getDistrictsByCanton(cantonId)`.
+### ⚠️ REQUERIMIENTO DE INTERFAZ: Selección Territorial mediante DropdownLists / Spinners en Cascadas
+En **todas las actividades que gestionen ubicación o dirección** (`Cli`, `Ship`, `Rent`, `Eve`, `Wat`, etc.), el usuario **DEBE seleccionar la provincia, el cantón y el distrito mediante 3 desplegables (DropdownLists / Spinners)** conectados dinámicamente:
+
+1. **DropdownList / Spinner Provincias (`spnProvince`)**: Observa y carga las provincias desde Room (`tbl_provincias`).
+2. **DropdownList / Spinner Cantones (`spnCanton`)**: Al seleccionar una provincia en `spnProvince`, se filtran automáticamente los cantones pertenecientes a esa provincia leyendo de Room (`tbl_cantones`).
+3. **DropdownList / Spinner Distritos (`spnDistrict`)**: Al seleccionar un cantón en `spnCanton`, se filtran automáticamente los distritos pertenecientes a ese cantón leyendo de Room (`tbl_distritos`).
 
 ---
 
@@ -140,33 +210,33 @@ data class DistrictEntity(
 
 | # | Módulo / Activity | Catálogos Maestros en Room (`@Entity`) | Endpoint REST API del Catálogo | Uso Práctico en la Activity |
 |---|---|---|---|---|
-| 1 | **`App`** (Citas) | `tbl_especialidades`, `tbl_doctores` | `GET /api/appointments/catalog` | Llenar Spinner de especialidades y seleccionar médico. |
-| 2 | **`Bid`** (Subastas) | `tbl_articulos`, `tbl_incremento_minimo` | `GET /api/bids/catalog` | Cargar Spinner de artículos y validar monto de oferta. |
-| 3 | **`Cli`** (Clientes) | `tbl_provincias`, `tbl_cantones`, `tbl_distritos`, `tbl_servicios` | `GET /api/clients/catalog` | Spinners en cascada de provincia/cantón/distrito y CheckBoxes de servicios. |
-| 4 | **`Dash`** (Dashboard) | `tbl_tipos_aporte`, `tbl_ano_fiscal` | `GET /api/dashboard/catalog` | Cargar tipo de aporte y validar el año fiscal activo. |
-| 5 | **`Ens`** (Ensayos Lab) | `tbl_tipos_ensayo`, `tbl_rangos_tolerancia` | `GET /api/lab-tests/catalog` | Seleccionar tipo de ensayo y evaluar límites de aprobación. |
-| 6 | **`Eve`** (Eventos) | `tbl_provincias`, `tbl_sedes_eventos`, `tbl_categorias_evento` | `GET /api/events/catalog` | Llenar Spinner de sedes, filtrar ubicación y consultar aforo máximo. |
-| 7 | **`Exch`** (Cambio Divisas) | `tbl_monedas`, `tbl_tasas_cambio` | `GET /api/exchanges/catalog` | Llenar Spinners de moneda y calcular conversión con la tasa local. |
-| 8 | **`Fli`** (Vuelos) | `tbl_aeropuertos`, `tbl_modelos_avion` | `GET /api/flights/catalog` | Spinners de origen/destino y validar capacidad de pasajeros. |
-| 9 | **`Inv`** (Inventario) | `tbl_categorias_prod`, `tbl_bodegas` | `GET /api/inventory/catalog` | Llenar Spinners de categoría y ubicación en bodega. |
-| 10 | **`Lib`** (Biblioteca) | `tbl_generos_literarios`, `tbl_politica_prestamo` | `GET /api/books/catalog` | Cargar géneros y calcular la fecha de devolución predeterminada. |
-| 11 | **`Lic`** (Licencias) | `tbl_tipos_licencia`, `tbl_vigencia_anos` | `GET /api/licenses/catalog` | Spinner de tipo de licencia y calcular vencimiento según vigencia. |
-| 12 | **`Mark`** (Marketing) | `tbl_canales_difusion`, `tbl_limites_presupuesto` | `GET /api/campaigns/catalog` | Spinner de canales y validar si excede el presupuesto permitido. |
-| 13 | **`Med`** (Medicamentos) | `tbl_farmacos`, `tbl_vias_administracion` | `GET /api/prescriptions/catalog` | Autocompletar nombre de fármaco y vías de administración. |
-| 14 | **`Notif`** (Notificaciones) | `tbl_prioridades`, `tbl_canales_envio` | `GET /api/notifications/catalog` | Llenar Spinners de prioridad (Baja/Media/Alta) y canal de envío. |
-| 15 | **`Pay`** (Planilla) | `tbl_puestos`, `tbl_porcentajes_ley` | `GET /api/payroll/catalog` | Autocompletar puesto y calcular deducciones de ley activas. |
-| 16 | **`Payen`** (Seguros) | `tbl_aseguradoras`, `tbl_coberturas_base` | `GET /api/insurance-payments/catalog` | Spinner de aseguradoras y validar que la prima cubra la base. |
-| 17 | **`Pha`** (Farmacia) | `tbl_laboratorios`, `tbl_condiciones_almacen` | `GET /api/pharmacy-stock/catalog` | Spinners de laboratorio y rangos de temperatura permitidos. |
-| 18 | **`Prod`** (Productos) | `tbl_categorias_prod`, `tbl_tarifas_iva` | `GET /api/products/catalog` | Cargar tarifas de IVA (13%, 4%) y calcular el precio total. |
-| 19 | **`Recru`** (Reclutamiento) | `tbl_vacantes`, `tbl_grados_academicos` | `GET /api/recruitment/catalog` | Spinners de puestos vacantes y grado académico exigido. |
-| 20 | **`Recy`** (Reciclaje) | `tbl_materiales_reciclables`, `tbl_puntos_kg` | `GET /api/recycling/catalog` | Spinner de material y cálculo de puntos por Kilogramo. |
-| 21 | **`Rent`** (Alquileres) | `tbl_provincias`, `tbl_propiedades`, `tbl_porcentaje_deposito` | `GET /api/rentals/catalog` | Spinners de ubicación/inmuebles y depósito mínimo exigido. |
-| 22 | **`Ship`** (Envíos) | `tbl_provincias`, `tbl_cantones`, `tbl_distritos`, `tbl_tarifas_envio` | `GET /api/shipments/catalog` | Spinners en cascada de destino y cálculo del costo de envío. |
-| 23 | **`Sin`** (Sinpe Móvil) | `tbl_bancos`, `tbl_limites_sinpe` | `GET /api/sinpe-transactions/catalog` | Spinner de entidad bancaria y validación de límite diario. |
-| 24 | **`Train`** (Capacitaciones)| `tbl_cursos`, `tbl_nota_minima` | `GET /api/trainings/catalog` | Spinner de cursos y validación de nota mínima de aprobación. |
-| 25 | **`Vac`** (Vacunas) | `tbl_catalogo_vacunas`, `tbl_intervalo_refuerzo` | `GET /api/vaccinations/catalog` | Autocompletar dosis requeridas y fecha de próximo refuerzo. |
-| 26 | **`Veh`** (Vehículos) | `tbl_marcas`, `tbl_combustibles` | `GET /api/vehicles/catalog` | Spinners de marcas de autos y tipo de combustible. |
-| 27 | **`Wat`** (Lecturas Agua) | `tbl_provincias`, `tbl_sectores_medidor`, `tbl_tarifa_m3` | `GET /api/water-readings/catalog` | Spinners de sector/ubicación y calcular monto según el consumo en $m^3$. |
+| 1 | **`App`** (Citas) | `tbl_especialidades`, `tbl_doctores` | `GET /api/appointments/catalog` | Llenar DropdownList de especialidades y seleccionar médico. |
+| 2 | **`Bid`** (Subastas) | `tbl_articulos`, `tbl_incremento_minimo` | `GET /api/bids/catalog` | Cargar DropdownList de artículos y validar monto de oferta. |
+| 3 | **`Cli`** (Clientes) | `tbl_provincias`, `tbl_cantones`, `tbl_distritos`, `tbl_servicios` | `GET /api/clients/catalog` | **DropdownLists en cascada (`spnProvince`, `spnCanton`, `spnDistrict`)** y CheckBoxes de servicios. |
+| 4 | **`Dash`** (Dashboard) | `tbl_tipos_aporte`, `tbl_ano_fiscal` | `GET /api/dashboard/catalog` | Cargar DropdownList de tipo de aporte y validar año fiscal activo. |
+| 5 | **`Ens`** (Ensayos Lab) | `tbl_tipos_ensayo`, `tbl_rangos_tolerancia` | `GET /api/lab-tests/catalog` | Seleccionar tipo de ensayo en DropdownList y evaluar límites. |
+| 6 | **`Eve`** (Eventos) | `tbl_provincias`, `tbl_cantones`, `tbl_distritos`, `tbl_sedes_eventos` | `GET /api/events/catalog` | **DropdownLists en cascada (`spnProvince`, `spnCanton`, `spnDistrict`)**, seleccionar sede y aforo. |
+| 7 | **`Exch`** (Cambio Divisas) | `tbl_tasas_cambio`, `tbl_monedas` | `GET /api/exchanges/catalog` | Llenar DropdownLists de moneda origen/destino y calcular conversión usando la tasa oficial de Room. |
+| 8 | **`Fli`** (Vuelos) | `tbl_aeropuertos`, `tbl_modelos_avion` | `GET /api/flights/catalog` | DropdownLists de origen/destino y validar capacidad de pasajeros. |
+| 9 | **`Inv`** (Inventario) | `tbl_categorias_prod`, `tbl_bodegas` | `GET /api/inventory/catalog` | Llenar DropdownLists de categoría y ubicación en bodega. |
+| 10 | **`Lib`** (Biblioteca) | `tbl_generos_literarios`, `tbl_politica_prestamo` | `GET /api/books/catalog` | Cargar DropdownList de géneros y calcular fecha devolución. |
+| 11 | **`Lic`** (Licencias) | `tbl_tipos_licencia`, `tbl_vigencia_anos` | `GET /api/licenses/catalog` | DropdownList de tipo de licencia y calcular vencimiento. |
+| 12 | **`Mark`** (Marketing) | `tbl_canales_difusion`, `tbl_limites_presupuesto` | `GET /api/campaigns/catalog` | DropdownList de canales y validar límite presupuestario. |
+| 13 | **`Med`** (Medicamentos) | `tbl_farmacos`, `tbl_vias_administracion` | `GET /api/prescriptions/catalog` | DropdownList/AutoComplete de fármaco y vía de administración. |
+| 14 | **`Notif`** (Notificaciones) | `tbl_prioridades`, `tbl_canales_envio` | `GET /api/notifications/catalog` | DropdownLists de prioridad (Baja/Media/Alta) y canal de envío. |
+| 15 | **`Pay`** (Planilla) | `tbl_puestos`, `tbl_porcentajes_ley`, `tbl_tasas_cambio` | `GET /api/payroll/catalog` | DropdownList/AutoComplete de puesto y calcular deducciones de ley. |
+| 16 | **`Payen`** (Seguros) | `tbl_aseguradoras`, `tbl_coberturas_base` | `GET /api/insurance-payments/catalog` | DropdownList de aseguradoras y validar prima contra la cobertura base. |
+| 17 | **`Pha`** (Farmacia) | `tbl_laboratorios`, `tbl_condiciones_almacen` | `GET /api/pharmacy-stock/catalog` | DropdownLists de laboratorio y rango de temperatura permitido. |
+| 18 | **`Prod`** (Productos) | `tbl_categorias_prod`, `tbl_tarifas_iva`, `tbl_tasas_cambio` | `GET /api/products/catalog` | Cargar DropdownList de tarifas de IVA (13%, 4%) y calcular total. |
+| 19 | **`Recru`** (Reclutamiento) | `tbl_vacantes`, `tbl_grados_academicos` | `GET /api/recruitment/catalog` | DropdownLists de puestos vacantes y grado académico exigido. |
+| 20 | **`Recy`** (Reciclaje) | `tbl_materiales_reciclables`, `tbl_puntos_kg` | `GET /api/recycling/catalog` | DropdownList de material y cálculo de puntos por Kilogramo. |
+| 21 | **`Rent`** (Alquileres) | `tbl_provincias`, `tbl_cantones`, `tbl_distritos`, `tbl_propiedades` | `GET /api/rentals/catalog` | **DropdownLists en cascada (`spnProvince`, `spnCanton`, `spnDistrict`)** e inmuebles. |
+| 22 | **`Ship`** (Envíos) | `tbl_provincias`, `tbl_cantones`, `tbl_distritos`, `tbl_tarifas_envio` | `GET /api/shipments/catalog` | **DropdownLists en cascada (`spnProvince`, `spnCanton`, `spnDistrict`)** y cálculo de costo. |
+| 23 | **`Sin`** (Sinpe Móvil) | `tbl_bancos`, `tbl_limites_sinpe` | `GET /api/sinpe-transactions/catalog` | DropdownList de entidad bancaria y validación de límite diario. |
+| 24 | **`Train`** (Capacitaciones)| `tbl_cursos`, `tbl_nota_minima` | `GET /api/trainings/catalog` | DropdownList de cursos y validación de nota mínima de aprobación. |
+| 25 | **`Vac`** (Vacunas) | `tbl_catalogo_vacunas`, `tbl_intervalo_refuerzo` | `GET /api/vaccinations/catalog` | DropdownList de dosis requeridas y fecha de próximo refuerzo. |
+| 26 | **`Veh`** (Vehículos) | `tbl_marcas`, `tbl_combustibles` | `GET /api/vehicles/catalog` | DropdownLists de marcas de autos y tipo de combustible. |
+| 27 | **`Wat`** (Lecturas Agua) | `tbl_provincias`, `tbl_cantones`, `tbl_distritos`, `tbl_tarifa_m3` | `GET /api/water-readings/catalog` | **DropdownLists en cascada (`spnProvince`, `spnCanton`, `spnDistrict`)** y cálculo de $m^3$. |
 
 ---
 
@@ -180,7 +250,7 @@ data class DistrictEntity(
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/appointments/catalog` y guarda los doctores/especialidades en Room.
   - `appointmentDateTime` debe ser posterior a la fecha y hora actual (`isAfter(now)`).
-  - El médico y la especialidad se leen de la tabla de catálogos de Room (`tbl_doctores`, `tbl_especialidades`).
+  - El médico y la especialidad se seleccionan usando DropdownLists / Spinners desde Room.
   - No se permiten citas duplicadas para el mismo paciente en el mismo horario.
 * **Endpoints REST API**:
   - `GET /api/appointments/catalog` (Catálogo Maestro)
@@ -208,7 +278,7 @@ data class DistrictEntity(
   - Al iniciar la pantalla, consulta `GET /api/bids/catalog` para actualizar los artículos en Room.
   - `bidAmount` debe ser estrictamente mayor que la oferta máxima previa guardada para ese artículo.
   - La fecha de la oferta (`bidDateTime`) debe ser menor o igual a la actual.
-  - `articleCode` se selecciona desde la tabla maestra `tbl_articulos` de Room.
+  - `articleCode` se selecciona mediante DropdownList / Spinner desde `tbl_articulos` en Room.
 * **Endpoints REST API**:
   - `GET /api/bids/catalog` (Catálogo Maestro)
   - `GET /api/bids`
@@ -236,7 +306,7 @@ data class DistrictEntity(
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/clients/catalog` para sincronizar los servicios y el territorio en Room.
   - `corporateId` (Cédula jurídica) es requerida y debe cumplir con el formato de 10 dígitos.
-  - La provincia, cantón y distrito se seleccionan usando los Spinners en cascada alimentados por las tablas `tbl_provincias`, `tbl_cantones` y `tbl_distritos` de Room.
+  - **Ubicación Requerida**: La provincia, el cantón y el distrito SE SELECCIONAN OBLIGATORIAMENTE MEDIANTE 3 DROPDOWNLISTS / SPINNERS EN CASCADA (`spnProvince`, `spnCanton`, `spnDistrict`), alimentados dinámicamente por las tablas de Room.
   - Debe seleccionar al menos un servicio contratado (`Consultoría`, `Soporte`, `Desarrollo`, `Mantenimiento`).
 * **Endpoints REST API**:
   - `GET /api/clients/catalog` (Catálogo Maestro)
@@ -317,7 +387,7 @@ data class DistrictEntity(
 * **CrudActivity**: Creación y modificación de eventos.
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/events/catalog` para actualizar las sedes y aforos en Room.
-  - La provincia y la sede del evento se seleccionan de las tablas `tbl_provincias` y `tbl_sedes_eventos` en Room.
+  - La provincia, el cantón y el distrito se seleccionan mediante 3 DropdownLists / Spinners en cascada (`spnProvince`, `spnCanton`, `spnDistrict`). La sede se selecciona de `tbl_sedes_eventos` en Room.
   - El aforo registrado no puede superar la capacidad máxima configurada en la BD para esa sede.
   - La fecha del evento debe ser posterior a la actual.
 * **Endpoints REST API**:
@@ -333,6 +403,8 @@ data class DistrictEntity(
   "eventName": "Congreso de IA",
   "location": "Auditorio Principal",
   "province": "San José",
+  "canton": "San José Central",
+  "district": "Carmen",
   "capacity": 250,
   "eventDate": "2025-06-20 09:00"
 }
@@ -345,7 +417,7 @@ data class DistrictEntity(
 * **CrudActivity**: Registro de compra/venta de divisas.
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/exchanges/catalog` para traer las tasas oficiales actualizadas a Room.
-  - Obtiene las monedas disponibles y la tasa de cambio oficial directamente de la tabla `tbl_tasas_cambio` en Room.
+  - Obtiene las monedas disponibles y la tasa de cambio oficial directamente de la tabla `tbl_tasas_cambio` en Room mediante DropdownLists / Spinners.
   - Si la transacción es CRC -> USD, se calcula `montoOriginal / tasa`. Si es USD -> CRC, se calcula `montoOriginal * tasa`.
   - El resultado debe conservar precisión a 2 decimales.
 * **Endpoints REST API**:
@@ -373,7 +445,7 @@ data class DistrictEntity(
 * **CrudActivity**: Configuración de vuelos.
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/flights/catalog` para cargar aeropuertos y modelos de avión a Room.
-  - `origin` y `destination` deben ser ciudades distintas.
+  - `origin` y `destination` se seleccionan desde DropdownLists / Spinners y deben ser ciudades distintas.
   - El modelo de avión se selecciona de `tbl_modelos_avion` en Room.
   - `totalPassengers` no puede sobrepasar la capacidad total del modelo de avión seleccionado.
 * **Endpoints REST API**:
@@ -402,6 +474,7 @@ data class DistrictEntity(
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/inventory/catalog` para actualizar las bodegas y categorías en Room.
   - `barcode` es único y obligatorio.
+  - La categoría y la bodega se seleccionan de DropdownLists / Spinners desde Room.
   - Si `currentStock <= minStock`, la aplicación debe activar el indicador de alerta de reabastecimiento en la BD Room.
 * **Endpoints REST API**:
   - `GET /api/inventory/catalog` (Catálogo Maestro)
@@ -415,6 +488,7 @@ data class DistrictEntity(
   "id": "INV-042",
   "barcode": "7441001234567",
   "productName": "Monitor LED 24",
+  "category": "Electrónica",
   "currentStock": 5,
   "minStock": 10
 }
@@ -429,7 +503,7 @@ data class DistrictEntity(
   - Al iniciar la pantalla, consulta `GET /api/books/catalog` para traer géneros y reglas de préstamo a Room.
   - `publishYear` debe ser un año válido entre 1500 y el año actual.
   - `pages` debe ser estrictamente mayor a 0.
-  - Los días de préstamo sugeridos se leen de la tabla `tbl_politica_prestamo` en Room según el género del libro.
+  - El género se selecciona por DropdownList / Spinner y los días de préstamo sugeridos se leen de `tbl_politica_prestamo` en Room.
 * **Endpoints REST API**:
   - `GET /api/books/catalog` (Catálogo Maestro)
   - `GET /api/books`
@@ -442,6 +516,7 @@ data class DistrictEntity(
   "id": "LIB-901",
   "title": "Cien Años de Soledad",
   "author": "Gabriel García Márquez",
+  "genre": "Novela",
   "isbn": "978-0307474728",
   "pages": 417,
   "publishYear": 1967
@@ -456,7 +531,7 @@ data class DistrictEntity(
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/licenses/catalog` para obtener tipos de licencia y vigencias a Room.
   - `idCard` debe cumplir con el formato de cédula física (exactamente 9 dígitos).
-  - El tipo de licencia (A1, B1, C1, etc.) se carga desde `tbl_tipos_licencia` en Room.
+  - El tipo de licencia (A1, B1, C1, etc.) se carga en un DropdownList / Spinner desde `tbl_tipos_licencia` en Room.
   - La fecha de vencimiento (`expirationDate`) se calcula automáticamente sumando los años de vigencia configurados en Room a la fecha de emisión (`issueDate`).
 * **Endpoints REST API**:
   - `GET /api/licenses/catalog` (Catálogo Maestro)
@@ -484,7 +559,7 @@ data class DistrictEntity(
   - Al iniciar la pantalla, consulta `GET /api/campaigns/catalog` para actualizar canales y límites a Room.
   - `actualExpense` no debe superar el `budget` configurado para la campaña.
   - La fecha de fin debe ser posterior a la fecha de inicio.
-  - `channel` se valida contra el límite de presupuesto por canal guardado en Room.
+  - `channel` se selecciona mediante DropdownList / Spinner y se valida contra el límite de presupuesto por canal guardado en Room.
 * **Endpoints REST API**:
   - `GET /api/campaigns/catalog` (Catálogo Maestro)
   - `GET /api/campaigns`
@@ -511,7 +586,7 @@ data class DistrictEntity(
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/prescriptions/catalog` para traer los fármacos y vías de administración a Room.
   - `intervalHours` debe ser mayor a 0. El cálculo de tomas diarias se realiza como `24 / intervalHours`.
-  - El nombre del fármaco y vía de administración se obtienen de la tabla maestra `tbl_farmacos` en Room.
+  - El nombre del fármaco y vía de administración se seleccionan por DropdownList / AutoComplete desde `tbl_farmacos` en Room.
 * **Endpoints REST API**:
   - `GET /api/prescriptions/catalog` (Catálogo Maestro)
   - `GET /api/prescriptions`
@@ -536,7 +611,7 @@ data class DistrictEntity(
 * **CrudActivity**: Creación de notificaciones globales.
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/notifications/catalog` para actualizar prioridades y canales a Room.
-  - La prioridad se lee de `tbl_prioridades` en Room y asigna correctamente la posición del Spinner.
+  - La prioridad se selecciona desde un DropdownList / Spinner cargado de `tbl_prioridades` en Room.
   - La descripción debe tener una longitud mínima de 10 caracteres.
 * **Endpoints REST API**:
   - `GET /api/notifications/catalog` (Catálogo Maestro)
@@ -563,7 +638,7 @@ data class DistrictEntity(
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/payroll/catalog` para traer los % de ley e impuestos a Room.
   - `extraHours` debe ser mayor o igual a 0.
-  - Los porcentajes de deducciones de ley (CCSS, Renta) se leen de `tbl_porcentajes_ley` en Room.
+  - El puesto se selecciona de un DropdownList / Spinner y las deducciones de ley (CCSS, Renta) se leen de `tbl_porcentajes_ley` en Room.
   - `netSalary` se calcula como: `grossSalary + (extraHours * tarifaExtra) - deducciones`.
 * **Endpoints REST API**:
   - `GET /api/payroll/catalog` (Catálogo Maestro)
@@ -591,7 +666,7 @@ data class DistrictEntity(
 * **CrudActivity**: Mantenimiento de contratos de pólizas.
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/insurance-payments/catalog` para actualizar aseguradoras y coberturas en Room.
-  - La aseguradora y la cobertura base se obtienen de `tbl_aseguradoras` en Room.
+  - La aseguradora se selecciona por DropdownList / Spinner desde `tbl_aseguradoras` en Room.
   - La prima del seguro (`premium`) debe ser estrictamente menor que el monto total de cobertura (`coverage`).
 * **Endpoints REST API**:
   - `GET /api/insurance-payments/catalog` (Catálogo Maestro)
@@ -619,7 +694,7 @@ data class DistrictEntity(
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/pharmacy-stock/catalog` para traer laboratorios y condiciones a Room.
   - La fecha de vencimiento (`expirationDate`) debe ser estrictamente posterior a la fecha actual.
-  - Si la condición de almacenamiento leída de Room es `"Refrigerado"`, la temperatura debe estar entre 2°C y 8°C.
+  - El laboratorio y la condición de almacenamiento se seleccionan por DropdownLists / Spinners. Si la condición es `"Refrigerado"`, la temperatura debe estar entre 2°C y 8°C.
 * **Endpoints REST API**:
   - `GET /api/pharmacy-stock/catalog` (Catálogo Maestro)
   - `GET /api/pharmacy-stock`
@@ -646,7 +721,7 @@ data class DistrictEntity(
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/products/catalog` para sincronizar las tarifas de IVA en Room.
   - `barcode` es requerido.
-  - El porcentaje de IVA se selecciona del catálogo `tbl_tarifas_iva` en Room (ej: 13%).
+  - La categoría y la tarifa de IVA se seleccionan mediante DropdownLists / Spinners desde Room (ej: 13%).
   - `finalPrice` se calcula como `price + (price * (tarifaIva / 100))`.
 * **Endpoints REST API**:
   - `GET /api/products/catalog` (Catálogo Maestro)
@@ -674,8 +749,7 @@ data class DistrictEntity(
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/recruitment/catalog` para actualizar vacantes y grados académicos a Room.
   - `expYears` debe ser mayor o igual a 0.
-  - El correo electrónico del postulante se valida en el campo `txtEmail` comprobando que contenga `"@"` y `"."`.
-  - Los puestos vacantes se cargan desde la tabla de Room `tbl_puestos_vacantes`.
+  - El puesto vacante y grado académico se seleccionan por DropdownLists / Spinners desde `tbl_puestos_vacantes` en Room.
 * **Endpoints REST API**:
   - `GET /api/recruitment/catalog` (Catálogo Maestro)
   - `GET /api/recruitment`
@@ -701,7 +775,7 @@ data class DistrictEntity(
 * **CrudActivity**: Registro de pesaje y acumulación de puntos.
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/recycling/catalog` para sincronizar las tasas de puntos por Kg en Room.
-  - El tipo de material (Plástico, Vidrio, Cartón, Aluminio) se lee de `tbl_materiales_reciclables` en Room.
+  - El tipo de material (Plástico, Vidrio, Cartón, Aluminio) se selecciona desde un DropdownList / Spinner cargado de `tbl_materiales_reciclables` en Room.
   - `pointsEarned` se calcula multiplicando `weightKg * puntosPorKg` (obtenido de la tabla en Room).
 * **Endpoints REST API**:
   - `GET /api/recycling/catalog` (Catálogo Maestro)
@@ -728,7 +802,7 @@ data class DistrictEntity(
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/rentals/catalog` para traer propiedades y % de depósito a Room.
   - `endDate` debe ser posterior a `startDate`. Los días totales de alquiler se calculan como `endDate - startDate`.
-  - La provincia y la propiedad se leen de `tbl_provincias` y `tbl_propiedades` en Room.
+  - **Ubicación Requerida**: La provincia, el cantón y el distrito SE SELECCIONAN OBLIGATORIAMENTE MEDIANTE 3 DROPDOWNLISTS / SPINNERS EN CASCADA (`spnProvince`, `spnCanton`, `spnDistrict`), alimentados dinámicamente por las tablas de Room. La propiedad se selecciona desde un DropdownList / Spinner (`spnProperty`).
   - El depósito de garantía (`deposit`) debe ser al menos el porcentaje mínimo exigido (ej. 50% de la renta mensual) según la regla en `tbl_porcentaje_deposito` de Room.
 * **Endpoints REST API**:
   - `GET /api/rentals/catalog` (Catálogo Maestro)
@@ -742,6 +816,8 @@ data class DistrictEntity(
   "id": "RNT-109",
   "tenantName": "Sofía Rojas",
   "province": "San José",
+  "canton": "San José Central",
+  "district": "Merced",
   "propertyCode": "DEP-202",
   "monthlyRent": 350000.00,
   "deposit": 175000.00,
@@ -757,7 +833,7 @@ data class DistrictEntity(
 * **CrudActivity**: Creación de guías de despacho.
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/shipments/catalog` para actualizar tarifas por zona en Room.
-  - La provincia, cantón y distrito de destino se seleccionan usando los Spinners en cascada desde Room (`tbl_provincias`, `tbl_cantones`, `tbl_distritos`).
+  - **Ubicación Requerida**: La provincia, el cantón y el distrito de destino SE SELECCIONAN OBLIGATORIAMENTE MEDIANTE 3 DROPDOWNLISTS / SPINNERS EN CASCADA (`spnProvince`, `spnCanton`, `spnDistrict`), alimentados dinámicamente por las tablas de Room.
   - La tarifa base y el costo por Kg extra se consultan en `tbl_tarifas_envio` de Room según la provincia.
   - `shippingCost = tarifaBase + (weightKg * costoKgExtra)`.
 * **Endpoints REST API**:
@@ -787,6 +863,7 @@ data class DistrictEntity(
 * **CrudActivity**: Registro de transferencias rápidas.
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/sinpe-transactions/catalog` para actualizar los bancos y el límite diario en Room.
+  - La entidad bancaria se selecciona desde un DropdownList / Spinner cargado de `tbl_bancos` en Room.
   - `originPhone` y `recipientPhone` deben tener exactamente 8 dígitos y ser diferentes entre sí.
   - `amount` debe ser mayor a 0 y no sobrepasar el límite máximo diario (`100,000` colones) almacenado en `tbl_limites_sinpe` de Room.
   - `sinpeDateTime` se asigna con la fecha y hora actual de la transacción.
@@ -803,6 +880,7 @@ data class DistrictEntity(
   "originPhone": "88881111",
   "recipientPhone": "87654321",
   "recipientName": "Mariana Mora",
+  "bankName": "BAC Credomatic",
   "amount": 15000.00,
   "sinpeDateTime": "2025-03-29 11:20"
 }
@@ -815,6 +893,7 @@ data class DistrictEntity(
 * **CrudActivity**: Registro de cursos y notas.
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/trainings/catalog` para actualizar la lista de cursos a Room.
+  - El curso se selecciona desde un DropdownList / Spinner leídos de `tbl_cursos` en Room.
   - `hours` debe ser un entero válido leído con `.toIntOrNull()`.
   - La nota de aprobación (`passingGrade`) debe ser `>= 70` (o la nota mínima almacenada en la tabla `tbl_nota_minima` de Room). Si es menor, se marca el curso como Reprobado.
 * **Endpoints REST API**:
@@ -842,6 +921,7 @@ data class DistrictEntity(
 * **CrudActivity**: Registro de dosis de vacunas.
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/vaccinations/catalog` para traer las vacunas y sus intervalos a Room.
+  - La vacuna se selecciona mediante DropdownList / Spinner desde `tbl_catalogo_vacunas` en Room.
   - `appliedDoses` debe ser menor o igual que la cantidad total de dosis configuradas en el catálogo de vacunas `tbl_catalogo_vacunas` en Room.
   - La fecha de la próxima dosis de refuerzo (`nextDoseDate`) se calcula sumando el intervalo de meses configurado en Room a la fecha actual (`now().plusMonths(mesesRefuerzo)`).
 * **Endpoints REST API**:
@@ -871,7 +951,7 @@ data class DistrictEntity(
   - Al iniciar la pantalla, consulta `GET /api/vehicles/catalog` para actualizar marcas y combustibles a Room.
   - `licensePlate` se valida con expresión regular para placas costarricenses (`^\d{6}$` o `^[A-Z]{2,3}-\d{3,6}$`).
   - `passengerCapacity` debe ser estrictamente mayor a 0.
-  - Marcas y tipos de combustible se cargan desde las tablas maestras de Room `tbl_marcas` y `tbl_combustibles`.
+  - La marca y el tipo de combustible SE SELECCIONAN MEDIANTE DROPDOWNLISTS / SPINNERS desde las tablas maestras de Room `tbl_marcas` y `tbl_combustibles`.
 * **Endpoints REST API**:
   - `GET /api/vehicles/catalog` (Catálogo Maestro)
   - `GET /api/vehicles`
@@ -896,9 +976,9 @@ data class DistrictEntity(
 * **CrudActivity**: Toma de lecturas de consumo de agua.
 * **Reglas de Negocio**:
   - Al iniciar la pantalla, consulta `GET /api/water-readings/catalog` para actualizar sectores y tarifas a Room.
+  - **Ubicación Requerida**: La provincia, el cantón y el distrito SE SELECCIONAN OBLIGATORIAMENTE MEDIANTE 3 DROPDOWNLISTS / SPINNERS EN CASCADA (`spnProvince`, `spnCanton`, `spnDistrict`), alimentados dinámicamente por las tablas de Room. El sector del medidor se selecciona desde `spnSector`.
   - `currentReading` debe ser estrictamente mayor o igual a `previousReading`.
   - El consumo en metros cúbicos se calcula como `consumption = currentReading - previousReading`.
-  - El sector y la provincia se leen de `tbl_provincias` y `tbl_sectores_medidor` en Room.
   - El monto estimado a cobrar se calcula multiplicando `consumption * tarifaM3` (traído de la tabla `tbl_tarifa_m3` en Room).
 * **Endpoints REST API**:
   - `GET /api/water-readings/catalog` (Catálogo Maestro)
@@ -912,6 +992,8 @@ data class DistrictEntity(
   "id": "WAT-882",
   "meterNumber": "MED-00948",
   "province": "Alajuela",
+  "canton": "Alajuela Central",
+  "district": "Alajuela",
   "sector": "Sector Norte - Alajuela",
   "previousReading": 1250,
   "currentReading": 1285,
