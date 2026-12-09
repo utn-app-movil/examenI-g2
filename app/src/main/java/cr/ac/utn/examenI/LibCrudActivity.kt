@@ -8,11 +8,16 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import cr.ac.utn.examenI.domain.model.LibModel
 import cr.ac.utn.examenI.util.EXTRA_ID
 import cr.ac.utn.examenI.util.util
+import cr.ac.utn.examenI.viewmodel.LibViewModel
+import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
 class LibCrudActivity : AppCompatActivity() {
@@ -30,6 +35,7 @@ class LibCrudActivity : AppCompatActivity() {
     private lateinit var txtResDate: EditText
     private lateinit var txtRetDate: EditText
 
+    private val viewModel: LibViewModel by viewModels()
     private var currentId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,6 +62,10 @@ class LibCrudActivity : AppCompatActivity() {
         txtResDate = findViewById(R.id.txtResDate)
         txtRetDate = findViewById(R.id.txtRetDate)
 
+        lifecycleScope.launch {
+            viewModel.fetchCatalog()
+        }
+
         currentId = intent.getStringExtra(EXTRA_ID)
         if (!currentId.isNullOrEmpty()) {
             loadExistingData(currentId!!)
@@ -70,26 +80,34 @@ class LibCrudActivity : AppCompatActivity() {
     }
 
     private fun loadExistingData(id: String) {
-        /*val item = LibViewModel.getById(id) ?: return
-        txtId.setText(item.id)
-        txtId.isEnabled = false
-        txtName.setText(item.name)
-        txtFirstName.setText(item.firstName)
-        txtLastName.setText(item.lastName)
-        txtPhone.setText(item.phone.toString())
-        txtEmail.setText(item.email)
-        txtAddress.setText(item.address)
-        chkBook1.isChecked = item.reservedBooks.contains("Don Quijote")
-        chkBook2.isChecked = item.reservedBooks.contains("Cien Años de Soledad")
-        chkBook3.isChecked = item.reservedBooks.contains("El Principito")
-        txtBranch.setText(item.branch)
-        txtResDate.setText(util.formatDateTime(item.reservationDateTime))
-        txtRetDate.setText(util.formatDateTime(item.returnDateTime))*/
+        lifecycleScope.launch {
+            val item = viewModel.getById(id) ?: return@launch
+            txtId.setText(item.id)
+            txtId.isEnabled = false
+            txtName.setText(item.name)
+            txtFirstName.setText(item.firstName)
+            txtLastName.setText(item.lastName)
+            txtPhone.setText(if (item.phone > 0) item.phone.toString() else "")
+            txtEmail.setText(item.email)
+            txtAddress.setText(item.address)
+            chkBook1.isChecked = item.reservedBooks.contains("Don Quijote")
+            chkBook2.isChecked = item.reservedBooks.contains("Cien Años")
+            chkBook3.isChecked = item.reservedBooks.contains("El Principito")
+            txtBranch.setText(item.branch)
+            txtResDate.setText(item.reservationDateTime)
+            txtRetDate.setText(item.returnDateTime)
+        }
     }
 
     private fun doSave() {
         val id = txtId.text.toString().trim()
         val name = txtName.text.toString().trim()
+        val firstName = txtFirstName.text.toString().trim()
+        val lastName = txtLastName.text.toString().trim()
+        val phone = txtPhone.text.toString().toIntOrNull() ?: 0
+        val email = txtEmail.text.toString().trim()
+        val address = txtAddress.text.toString().trim()
+        val branch = txtBranch.text.toString().trim()
         val resDateStr = txtResDate.text.toString().trim()
         val retDateStr = txtRetDate.text.toString().trim()
 
@@ -98,48 +116,49 @@ class LibCrudActivity : AppCompatActivity() {
             return
         }
 
-        val resDt = util.parseStringToDateTimeModern(resDateStr) ?: LocalDateTime.now()
-        val retDt = util.parseStringToDateTimeModern(retDateStr) ?: resDt.plusDays(7)
-
-        if (!retDt.isAfter(resDt)) {
-            Toast.makeText(this, "La fecha de devolución debe ser mayor a la fecha de reserva.", Toast.LENGTH_SHORT).show()
-            return
-        }
-
         val selectedBooks = mutableListOf<String>()
         if (chkBook1.isChecked) selectedBooks.add("Don Quijote")
         if (chkBook2.isChecked) selectedBooks.add("Cien Años de Soledad")
         if (chkBook3.isChecked) selectedBooks.add("El Principito")
 
-        val yearVal = 2024
-        if (yearVal < 1500 && yearVal > 2025) {
-            Toast.makeText(this, "Año inválido", Toast.LENGTH_SHORT).show()
-            return
-        }
+        val model = LibModel(
+            id = id,
+            name = name,
+            firstName = firstName,
+            lastName = lastName,
+            phone = phone,
+            email = email,
+            address = address,
+            reservedBooks = selectedBooks.joinToString(", "),
+            branch = branch,
+            reservationDateTime = resDateStr,
+            returnDateTime = retDateStr
+        )
 
-        val pageCount = -10
-
-        if (currentId.isNullOrEmpty()) {
-            if (null != null) {
-                Toast.makeText(this, getString(R.string.TextDuplicateData), Toast.LENGTH_SHORT).show()
-                return
+        lifecycleScope.launch {
+            val success = viewModel.save(model, currentId.isNullOrEmpty())
+            if (success) {
+                Toast.makeText(this@LibCrudActivity, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
+                finish()
+            } else {
+                Toast.makeText(this@LibCrudActivity, getString(R.string.TextSaveError), Toast.LENGTH_SHORT).show()
             }
-            //LibViewModel.save(item)
-        } else {
-            //LibViewModel.update(item)
         }
-
-        Toast.makeText(this, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
-        currentId = txtId.text.toString()
     }
 
     private fun doDelete() {
         val id = txtId.text.toString().trim()
         if (id.isEmpty()) return
         util.showDialogCondition(this, getString(R.string.TextDeleteQuestion)) {
-            //LibViewModel.delete(id)
-            Toast.makeText(this, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
-            finish()
+            lifecycleScope.launch {
+                val success = viewModel.delete(id)
+                if (success) {
+                    Toast.makeText(this@LibCrudActivity, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
+                    finish()
+                } else {
+                    Toast.makeText(this@LibCrudActivity, getString(R.string.TextDeleteError), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 

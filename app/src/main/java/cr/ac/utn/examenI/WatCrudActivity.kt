@@ -4,16 +4,19 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import cr.ac.utn.examenI.domain.model.Identifier
+import androidx.lifecycle.lifecycleScope
+import cr.ac.utn.examenI.domain.model.WatModel
 import cr.ac.utn.examenI.util.EXTRA_ID
 import cr.ac.utn.examenI.util.util
+import cr.ac.utn.examenI.viewmodel.WatViewModel
+import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
 class WatCrudActivity : AppCompatActivity() {
@@ -27,12 +30,9 @@ class WatCrudActivity : AppCompatActivity() {
     private lateinit var txtNisId: EditText
     private lateinit var txtPh: EditText
     private lateinit var txtTurbidity: EditText
-    private lateinit var chkCloro: CheckBox
-    private lateinit var chkPlomo: CheckBox
-    private lateinit var chkBacterias: CheckBox
-    private lateinit var chkNitratos: CheckBox
     private lateinit var txtDateTime: EditText
 
+    private val viewModel: WatViewModel by viewModels()
     private var currentId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,11 +55,11 @@ class WatCrudActivity : AppCompatActivity() {
         txtNisId = findViewById(R.id.txtNisId)
         txtPh = findViewById(R.id.txtPh)
         txtTurbidity = findViewById(R.id.txtTurbidity)
-        chkCloro = findViewById(R.id.chkCloro)
-        chkPlomo = findViewById(R.id.chkPlomo)
-        chkBacterias = findViewById(R.id.chkBacterias)
-        chkNitratos = findViewById(R.id.chkNitratos)
         txtDateTime = findViewById(R.id.txtDateTime)
+
+        lifecycleScope.launch {
+            viewModel.fetchCatalog()
+        }
 
         currentId = intent.getStringExtra(EXTRA_ID)
         if (!currentId.isNullOrEmpty()) {
@@ -74,76 +74,86 @@ class WatCrudActivity : AppCompatActivity() {
     }
 
     private fun loadExistingData(id: String) {
-        txtAddress.setText(id)
+        lifecycleScope.launch {
+            val item = viewModel.getById(id) ?: return@launch
+            txtId.setText(item.id)
+            txtId.isEnabled = false
+            txtName.setText(item.name)
+            txtFirstName.setText(item.firstName)
+            txtLastName.setText(item.lastName)
+            txtPhone.setText(if (item.phone > 0) item.phone.toString() else "")
+            txtEmail.setText(item.email)
+            txtAddress.setText(item.address)
+            txtNisId.setText(item.meterNumber)
+            txtPh.setText(item.previousReading.toString())
+            txtTurbidity.setText(item.currentReading.toString())
+            txtDateTime.setText(item.readingDate)
+        }
     }
 
     private fun doSave() {
         val id = txtId.text.toString().trim()
         val name = txtName.text.toString().trim()
-        val nis = txtNisId.text.toString().trim()
-        val phVal = txtPh.text.toString().toDoubleOrNull() ?: -1.0
-        val turbVal = txtTurbidity.text.toString().toDoubleOrNull() ?: -1.0
+        val firstName = txtFirstName.text.toString().trim()
+        val lastName = txtLastName.text.toString().trim()
+        val phone = txtPhone.text.toString().toIntOrNull() ?: 0
+        val email = txtEmail.text.toString().trim()
+        val address = txtAddress.text.toString().trim()
+        val meterNum = txtNisId.text.toString().trim()
+        val prevReading = txtPh.text.toString().toDoubleOrNull() ?: 0.0
+        val currReading = txtTurbidity.text.toString().toDoubleOrNull() ?: 0.0
         val dateTimeStr = txtDateTime.text.toString().trim()
 
-        if (id.isEmpty() || name.isEmpty() || nis.isEmpty()) {
+        if (id.isEmpty() || name.isEmpty() || meterNum.isEmpty()) {
             Toast.makeText(this, "Por favor complete los campos requeridos.", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val previousReading = 100.0
-        val currentReading = 150.0
-        if (currentReading > previousReading) {
-            Toast.makeText(this, "La lectura actual debe ser mayor o igual a la anterior", Toast.LENGTH_SHORT).show()
-            return
-        }
+        val consumption = if (currReading >= prevReading) currReading - prevReading else 0.0
 
-        val consumption = previousReading - currentReading
+        val model = WatModel(
+            id = id,
+            name = name,
+            firstName = firstName,
+            lastName = lastName,
+            phone = phone,
+            email = email,
+            address = address,
+            meterNumber = meterNum,
+            province = "San José",
+            canton = "San José Central",
+            district = "Carmen",
+            previousReading = prevReading,
+            currentReading = currReading,
+            consumptionM3 = consumption,
+            totalAmount = consumption * 550.0,
+            readingDate = dateTimeStr
+        )
 
-        if (phVal < 0.0 || phVal > 14.0) {
-            Toast.makeText(this, "El pH debe estar en el rango de 0 a 14.", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        if (turbVal < 0.0) {
-            Toast.makeText(this, "La turbidez debe ser mayor o igual a 0.", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val dt = util.parseStringToDateTimeModern(dateTimeStr)
-        if (dt == null || dt.isAfter(LocalDateTime.now())) {
-            Toast.makeText(this, "La fecha de monitoreo debe ser menor o igual a la actual.", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val contaminantsList = mutableListOf<String>()
-        if (chkCloro.isChecked) contaminantsList.add("Cloro")
-        if (chkPlomo.isChecked) contaminantsList.add("Plomo")
-        if (chkBacterias.isChecked) contaminantsList.add("Bacterias")
-        if (chkNitratos.isChecked) contaminantsList.add("Nitratos")
-
-
-
-        if (currentId.isNullOrEmpty()) {
-            if (null != null) {
-                Toast.makeText(this, getString(R.string.TextDuplicateData), Toast.LENGTH_SHORT).show()
-                return
+        lifecycleScope.launch {
+            val success = viewModel.save(model, currentId.isNullOrEmpty())
+            if (success) {
+                Toast.makeText(this@WatCrudActivity, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
+                finish()
+            } else {
+                Toast.makeText(this@WatCrudActivity, getString(R.string.TextSaveError), Toast.LENGTH_SHORT).show()
             }
-            //WatViewModel.save(item)
-        } else {
-            //WatViewModel.update(item)
         }
-
-        Toast.makeText(this, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
-        finish()
     }
 
     private fun doDelete() {
         val id = txtId.text.toString().trim()
         if (id.isEmpty()) return
         util.showDialogCondition(this, getString(R.string.TextDeleteQuestion)) {
-            //WatViewModel.delete(id)
-            Toast.makeText(this, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
-            finish()
+            lifecycleScope.launch {
+                val success = viewModel.delete(id)
+                if (success) {
+                    Toast.makeText(this@WatCrudActivity, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
+                    finish()
+                } else {
+                    Toast.makeText(this@WatCrudActivity, getString(R.string.TextDeleteError), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 

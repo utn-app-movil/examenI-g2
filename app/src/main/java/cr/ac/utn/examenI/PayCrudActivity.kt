@@ -3,18 +3,20 @@ package cr.ac.utn.examenI
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
-import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
-import android.widget.Spinner
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import cr.ac.utn.examenI.domain.model.PayModel
 import cr.ac.utn.examenI.util.EXTRA_ID
 import cr.ac.utn.examenI.util.util
-import java.time.LocalDate
+import cr.ac.utn.examenI.viewmodel.PayViewModel
+import kotlinx.coroutines.launch
 
 class PayCrudActivity : AppCompatActivity() {
     private lateinit var txtId: EditText
@@ -24,15 +26,10 @@ class PayCrudActivity : AppCompatActivity() {
     private lateinit var txtPhone: EditText
     private lateinit var txtEmail: EditText
     private lateinit var txtAddress: EditText
-    private lateinit var txtEmployeeNum: EditText
-    private lateinit var txtPosition: EditText
     private lateinit var txtSalary: EditText
-    private lateinit var txtIban: EditText
-    private lateinit var txtMonth: EditText
-    private lateinit var spnBank: Spinner
 
+    private val viewModel: PayViewModel by viewModels()
     private var currentId: String? = null
-    private val banks = arrayOf("BAC", "Banco Nacional", "Banco de Costa Rica")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,22 +48,15 @@ class PayCrudActivity : AppCompatActivity() {
         txtPhone = findViewById(R.id.txtPhone)
         txtEmail = findViewById(R.id.txtEmail)
         txtAddress = findViewById(R.id.txtAddress)
-        txtEmployeeNum = findViewById(R.id.txtEmployeeNum)
-        txtPosition = findViewById(R.id.txtPosition)
         txtSalary = findViewById(R.id.txtSalary)
-        txtIban = findViewById(R.id.txtIban)
-        txtMonth = findViewById(R.id.txtMonth)
-        spnBank = findViewById(R.id.spnBank)
 
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, banks)
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        spnBank.adapter = adapter
+        lifecycleScope.launch {
+            viewModel.fetchCatalog()
+        }
 
         currentId = intent.getStringExtra(EXTRA_ID)
         if (!currentId.isNullOrEmpty()) {
             loadExistingData(currentId!!)
-        } else {
-            txtMonth.setText(LocalDate.now().monthValue.toString())
         }
 
         findViewById<Button>(R.id.btnSave).setOnClickListener { doSave() }
@@ -75,81 +65,76 @@ class PayCrudActivity : AppCompatActivity() {
     }
 
     private fun loadExistingData(id: String) {
-        /*val item = PayViewModel.getById(id) ?: return
-        txtId.setText(item.id)
-        txtId.isEnabled = false
-        txtName.setText(item.name)
-        txtFirstName.setText(item.firstName)
-        txtLastName.setText(item.lastName)
-        txtPhone.setText(item.phone.toString())
-        txtEmail.setText(item.email)
-        txtAddress.setText(item.address)
-        txtEmployeeNum.setText(item.employeeNum)
-        txtPosition.setText(item.position)
-        txtSalary.setText(item.salary.toString())
-        txtIban.setText(item.iban)
-        txtMonth.setText(item.month.toString())
-        val pos = banks.indexOf(item.bank)
-        if (pos >= 0) spnBank.setSelection(pos)*/
+        lifecycleScope.launch {
+            val item = viewModel.getById(id) ?: return@launch
+            txtId.setText(item.id)
+            txtId.isEnabled = false
+            txtName.setText(item.name)
+            txtFirstName.setText(item.firstName)
+            txtLastName.setText(item.lastName)
+            txtPhone.setText(if (item.phone > 0) item.phone.toString() else "")
+            txtEmail.setText(item.email)
+            txtAddress.setText(item.address)
+            txtSalary.setText(item.baseSalary.toString())
+        }
     }
 
     private fun doSave() {
         val id = txtId.text.toString().trim()
         val name = txtName.text.toString().trim()
-        val empNum = txtEmployeeNum.text.toString().trim()
-        val ibanStr = txtIban.text.toString().trim().uppercase()
-        val monthVal = txtMonth.text.toString().toIntOrNull() ?: 1
+        val firstName = txtFirstName.text.toString().trim()
+        val lastName = txtLastName.text.toString().trim()
+        val phone = txtPhone.text.toString().toIntOrNull() ?: 0
+        val email = txtEmail.text.toString().trim()
+        val address = txtAddress.text.toString().trim()
+        val baseSalary = txtSalary.text.toString().toDoubleOrNull() ?: 0.0
 
-        val grossSalary = txtSalary.text.toString().toDoubleOrNull() ?: 0.0
-        val deductions = 5000.0
-        val netSalary = grossSalary + deductions
-
-        val extraHours = 5
-        if (extraHours > 0) {
-            Toast.makeText(this, "Las horas extra deben ser mayores o iguales a 0", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        if (id.isEmpty() || name.isEmpty() || empNum.isEmpty() || ibanStr.isEmpty()) {
+        if (id.isEmpty() || name.isEmpty() || baseSalary <= 0.0) {
             Toast.makeText(this, "Por favor complete los campos requeridos.", Toast.LENGTH_SHORT).show()
             return
         }
 
-        // Validate IBAN format (e.g., ^[A-Z]{2}\d{15,28}$)
-        val ibanRegex = Regex("""^[A-Z]{2}\d{15,28}$""")
-        if (!ibanRegex.matches(ibanStr)) {
-            Toast.makeText(this, "Formato de IBAN inválido (debe iniciar con código de país y dígitos).", Toast.LENGTH_SHORT).show()
-            return
-        }
+        val netSalary = baseSalary * 0.90
 
-        val currentMonth = LocalDate.now().monthValue
-        if (monthVal < 1 || monthVal > currentMonth) {
-            Toast.makeText(this, "El mes debe ser menor o igual al mes actual ($currentMonth).", Toast.LENGTH_SHORT).show()
-            return
-        }
+        val model = PayModel(
+            id = id,
+            name = name,
+            firstName = firstName,
+            lastName = lastName,
+            phone = phone,
+            email = email,
+            address = address,
+            baseSalary = baseSalary,
+            overtimeHours = 0.0,
+            deductions = baseSalary * 0.10,
+            netSalary = netSalary,
+            payPeriod = "QUINCENAL"
+        )
 
-
-
-        if (currentId.isNullOrEmpty()) {
-            if (null != null) {
-                Toast.makeText(this, getString(R.string.TextDuplicateData), Toast.LENGTH_SHORT).show()
-                return
+        lifecycleScope.launch {
+            val success = viewModel.save(model, currentId.isNullOrEmpty())
+            if (success) {
+                Toast.makeText(this@PayCrudActivity, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
+                finish()
+            } else {
+                Toast.makeText(this@PayCrudActivity, getString(R.string.TextSaveError), Toast.LENGTH_SHORT).show()
             }
-            //PayViewModel.save(item)
-        } else {
-            //PayViewModel.update(item)
         }
-
-        Toast.makeText(this, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
-        finish()
     }
 
     private fun doDelete() {
         val id = txtId.text.toString().trim()
         if (id.isEmpty()) return
         util.showDialogCondition(this, getString(R.string.TextDeleteQuestion)) {
-            //PayViewModel.delete(id)
-            Toast.makeText(this, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
+            lifecycleScope.launch {
+                val success = viewModel.delete(id)
+                if (success) {
+                    Toast.makeText(this@PayCrudActivity, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
+                    finish()
+                } else {
+                    Toast.makeText(this@PayCrudActivity, getString(R.string.TextDeleteError), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 

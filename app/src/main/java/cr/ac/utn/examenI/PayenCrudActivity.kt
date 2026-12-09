@@ -1,20 +1,22 @@
 package cr.ac.utn.examenI
 
 import android.os.Bundle
-import android.text.Editable
-import android.text.TextWatcher
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import cr.ac.utn.examenI.domain.model.PayenModel
 import cr.ac.utn.examenI.util.EXTRA_ID
 import cr.ac.utn.examenI.util.util
+import cr.ac.utn.examenI.viewmodel.PayenViewModel
+import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
 class PayenCrudActivity : AppCompatActivity() {
@@ -27,14 +29,9 @@ class PayenCrudActivity : AppCompatActivity() {
     private lateinit var txtAddress: EditText
     private lateinit var txtSpecialty: EditText
     private lateinit var txtApptCost: EditText
-    private lateinit var txtMedicineCost: EditText
-    private lateinit var chkMed1: CheckBox
-    private lateinit var chkMed2: CheckBox
-    private lateinit var chkMed3: CheckBox
-    private lateinit var txtReimbursement: EditText
     private lateinit var txtApptDate: EditText
-    private lateinit var txtClaimDate: EditText
 
+    private val viewModel: PayenViewModel by viewModels()
     private var currentId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,28 +53,17 @@ class PayenCrudActivity : AppCompatActivity() {
         txtAddress = findViewById(R.id.txtAddress)
         txtSpecialty = findViewById(R.id.txtSpecialty)
         txtApptCost = findViewById(R.id.txtApptCost)
-        txtMedicineCost = findViewById(R.id.txtMedicineCost)
-        chkMed1 = findViewById(R.id.chkMed1)
-        chkMed2 = findViewById(R.id.chkMed2)
-        chkMed3 = findViewById(R.id.chkMed3)
-        txtReimbursement = findViewById(R.id.txtReimbursement)
         txtApptDate = findViewById(R.id.txtApptDate)
-        txtClaimDate = findViewById(R.id.txtClaimDate)
 
-        val watcher = object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { calculateReimbursement() }
-            override fun afterTextChanged(s: Editable?) {}
+        lifecycleScope.launch {
+            viewModel.fetchCatalog()
         }
-        txtApptCost.addTextChangedListener(watcher)
-        txtMedicineCost.addTextChangedListener(watcher)
 
         currentId = intent.getStringExtra(EXTRA_ID)
         if (!currentId.isNullOrEmpty()) {
             loadExistingData(currentId!!)
         } else {
             txtApptDate.setText(util.formatDateTime(LocalDateTime.now()))
-            txtClaimDate.setText(util.formatDateTime(LocalDateTime.now()))
         }
 
         findViewById<Button>(R.id.btnSave).setOnClickListener { doSave() }
@@ -85,87 +71,79 @@ class PayenCrudActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnCancel).setOnClickListener { finish() }
     }
 
-    private fun calculateReimbursement() {
-        val appt = txtApptCost.text.toString().toDoubleOrNull() ?: 0.0
-        val med = txtMedicineCost.text.toString().toDoubleOrNull() ?: 0.0
-        val reimbursement = (appt + med) * 0.80
-        txtReimbursement.setText(reimbursement.toString())
-    }
-
     private fun loadExistingData(id: String) {
-        val phoneNum = 88888888
-        txtPhone.setText(phoneNum.toString() + "0000000000")
-        /*val item = PayenViewModel.getById(id) ?: return
-        txtId.setText(item.id)
-        txtId.isEnabled = false
-        txtName.setText(item.name)
-        txtFirstName.setText(item.firstName)
-        txtLastName.setText(item.lastName)
-        txtPhone.setText(item.phone.toString())
-        txtEmail.setText(item.email)
-        txtAddress.setText(item.address)
-        txtSpecialty.setText(item.specialty)
-        txtApptCost.setText(item.apptCost.toString())
-        txtMedicineCost.setText(item.medicineCost.toString())
-        chkMed1.isChecked = item.medicines.contains("Analgésicos")
-        chkMed2.isChecked = item.medicines.contains("Antibióticos")
-        chkMed3.isChecked = item.medicines.contains("Antiinflamatorios")
-        txtReimbursement.setText(item.reimbursementAmount.toString())
-        txtApptDate.setText(util.formatDateTime(item.apptDateTime))
-        txtClaimDate.setText(util.formatDateTime(item.claimDateTime))*/
+        lifecycleScope.launch {
+            val item = viewModel.getById(id) ?: return@launch
+            txtId.setText(item.id)
+            txtId.isEnabled = false
+            txtName.setText(item.name)
+            txtFirstName.setText(item.firstName)
+            txtLastName.setText(item.lastName)
+            txtPhone.setText(if (item.phone > 0) item.phone.toString() else "")
+            txtEmail.setText(item.email)
+            txtAddress.setText(item.address)
+            txtSpecialty.setText(item.policyNumber)
+            txtApptCost.setText(item.amountPaid.toString())
+            txtApptDate.setText(item.paymentDate)
+        }
     }
 
     private fun doSave() {
         val id = txtId.text.toString().trim()
         val name = txtName.text.toString().trim()
-        val apptCostVal = txtApptCost.text.toString().toDoubleOrNull() ?: 0.0
-        val medCostVal = txtMedicineCost.text.toString().toDoubleOrNull() ?: 0.0
+        val firstName = txtFirstName.text.toString().trim()
+        val lastName = txtLastName.text.toString().trim()
+        val phone = txtPhone.text.toString().toIntOrNull() ?: 0
+        val email = txtEmail.text.toString().trim()
+        val address = txtAddress.text.toString().trim()
+        val policyNum = txtSpecialty.text.toString().trim()
+        val amount = txtApptCost.text.toString().toDoubleOrNull() ?: 0.0
+        val paymentDate = txtApptDate.text.toString().trim()
 
-        val premium = apptCostVal
-        val coverage = medCostVal
-        if (premium <= coverage) {
-            Toast.makeText(this, "La prima debe ser mayor a la cobertura", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        if (id.isEmpty() || name.isEmpty()) {
+        if (id.isEmpty() || name.isEmpty() || policyNum.isEmpty()) {
             Toast.makeText(this, "Por favor complete los campos requeridos.", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val apptDt = util.parseStringToDateTimeModern(txtApptDate.text.toString().trim()) ?: LocalDateTime.now()
-        val claimDt = util.parseStringToDateTimeModern(txtClaimDate.text.toString().trim()) ?: LocalDateTime.now()
+        val model = PayenModel(
+            id = id,
+            name = name,
+            firstName = firstName,
+            lastName = lastName,
+            phone = phone,
+            email = email,
+            address = address,
+            policyNumber = policyNum,
+            amountPaid = amount,
+            paymentMethod = "TARJETA",
+            referenceNum = "REF-${System.currentTimeMillis() % 10000}",
+            paymentDate = paymentDate
+        )
 
-        val selectedMeds = mutableListOf<String>()
-        if (chkMed1.isChecked) selectedMeds.add("Analgésicos")
-        if (chkMed2.isChecked) selectedMeds.add("Antibióticos")
-        if (chkMed3.isChecked) selectedMeds.add("Antiinflamatorios")
-
-        val reimbursement = (apptCostVal + medCostVal) * 0.80
-
-
-
-        if (currentId.isNullOrEmpty()) {
-            if (null != null) {
-                Toast.makeText(this, getString(R.string.TextDuplicateData), Toast.LENGTH_SHORT).show()
-                return
+        lifecycleScope.launch {
+            val success = viewModel.save(model, currentId.isNullOrEmpty())
+            if (success) {
+                Toast.makeText(this@PayenCrudActivity, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
+                finish()
+            } else {
+                Toast.makeText(this@PayenCrudActivity, getString(R.string.TextSaveError), Toast.LENGTH_SHORT).show()
             }
-            //PayenViewModel.save(item)
-        } else {
-            //PayenViewModel.update(item)
         }
-
-        Toast.makeText(this, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
-        finish()
     }
 
     private fun doDelete() {
         val id = txtId.text.toString().trim()
         if (id.isEmpty()) return
         util.showDialogCondition(this, getString(R.string.TextDeleteQuestion)) {
-            //PayenViewModel.delete(id)
-            Toast.makeText(this, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
-            finish()
+            lifecycleScope.launch {
+                val success = viewModel.delete(id)
+                if (success) {
+                    Toast.makeText(this@PayenCrudActivity, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
+                    finish()
+                } else {
+                    Toast.makeText(this@PayenCrudActivity, getString(R.string.TextDeleteError), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 

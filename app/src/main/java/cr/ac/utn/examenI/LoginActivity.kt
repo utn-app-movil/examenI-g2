@@ -12,15 +12,11 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import cr.ac.utn.examenI.data.local.AppDatabase
-import cr.ac.utn.examenI.data.local.CantonEntity
-import cr.ac.utn.examenI.data.local.DistrictEntity
-import cr.ac.utn.examenI.data.local.MasterCatalogEntity
-import cr.ac.utn.examenI.data.local.ProvinceEntity
 import cr.ac.utn.examenI.data.local.UserSessionEntity
 import cr.ac.utn.examenI.data.remote.ApiClient
 import cr.ac.utn.examenI.data.remote.AuthApiService
 import cr.ac.utn.examenI.data.remote.LoginRequest
-import cr.ac.utn.examenI.data.remote.TerritoryApiService
+import cr.ac.utn.examenI.data.repository.TerritoryRepository
 import cr.ac.utn.examenI.util.util
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -68,8 +64,8 @@ class LoginActivity : AppCompatActivity() {
                 val authService = ApiClient.createService(AuthApiService::class.java)
                 val response = authService.login(LoginRequest(username, password))
 
-                if (response.isSuccessful && response.body() != null) {
-                    val loginRes = response.body()!!
+                if (response.isSuccessful && response.body()?.data != null) {
+                    val loginRes = response.body()!!.data!!
                     val db = AppDatabase.getInstance(applicationContext)
 
                     val session = UserSessionEntity(
@@ -80,41 +76,11 @@ class LoginActivity : AppCompatActivity() {
                         role = loginRes.user.role
                     )
                     db.userSessionDao().saveSession(session)
-
-                    loginRes.catalogs?.currencies?.let { currencies ->
-                        val catalogEntities = currencies.map {
-                            MasterCatalogEntity(
-                                code = it.code,
-                                category = "MONEDA",
-                                description = "Tasa de cambio: ${it.rate}",
-                                numericValue = it.rate
-                            )
-                        }
-                        db.masterCatalogDao().upsertAll(catalogEntities)
-                    }
+                    ApiClient.authToken = session.token
 
                     try {
-                        val territoryService = ApiClient.createService(TerritoryApiService::class.java)
-                        val territoryRes = territoryService.getTerritoryHierarchy()
-                        if (territoryRes.isSuccessful && territoryRes.body() != null) {
-                            val provinces = territoryRes.body()!!
-                            val provinceEntities = mutableListOf<ProvinceEntity>()
-                            val cantonEntities = mutableListOf<CantonEntity>()
-                            val districtEntities = mutableListOf<DistrictEntity>()
-
-                            for (p in provinces) {
-                                provinceEntities.add(ProvinceEntity(p.id, p.name))
-                                p.cantons?.forEach { c ->
-                                    cantonEntities.add(CantonEntity(c.id, p.id, c.name))
-                                    c.districts?.forEach { d ->
-                                        districtEntities.add(DistrictEntity(d.id, c.id, d.name))
-                                    }
-                                }
-                            }
-                            db.territoryDao().upsertProvinces(provinceEntities)
-                            db.territoryDao().upsertCantons(cantonEntities)
-                            db.territoryDao().upsertDistricts(districtEntities)
-                        }
+                        val territoryRepo = TerritoryRepository(db.territoryDao(), ApiClient.createService(cr.ac.utn.examenI.data.remote.TerritoryApiService::class.java))
+                        territoryRepo.syncTerritory()
                     } catch (e: Exception) {
                         e.printStackTrace()
                     }

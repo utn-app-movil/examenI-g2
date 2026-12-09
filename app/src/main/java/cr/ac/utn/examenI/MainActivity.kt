@@ -6,7 +6,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import cr.ac.utn.examenI.data.local.AppDatabase
+import cr.ac.utn.examenI.data.remote.ApiClient
 import cr.ac.utn.examenI.util.util
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -19,6 +25,25 @@ class MainActivity : AppCompatActivity() {
             insets
         }
 
+        checkSession()
+        setupListeners()
+    }
+
+    private fun checkSession() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val session = AppDatabase.getInstance(applicationContext).userSessionDao().getSession()
+            if (session == null || session.token.isEmpty()) {
+                withContext(Dispatchers.Main) {
+                    util.openActivity(this@MainActivity, LoginActivity::class.java)
+                    finish()
+                }
+            } else {
+                ApiClient.authToken = session.token
+            }
+        }
+    }
+
+    private fun setupListeners() {
         findViewById<Button>(R.id.btnAppointment_main).setOnClickListener {
             util.openActivity(this, AppListActivity::class.java)
         }
@@ -126,6 +151,5 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnRecycling_main).setOnClickListener {
             util.openActivity(this, RecyListActivity::class.java)
         }
-
     }
 }

@@ -10,11 +10,16 @@ import android.widget.EditText
 import android.widget.Spinner
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import cr.ac.utn.examenI.domain.model.ProdModel
 import cr.ac.utn.examenI.util.EXTRA_ID
 import cr.ac.utn.examenI.util.util
+import cr.ac.utn.examenI.viewmodel.ProdViewModel
+import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
 class ProdCrudActivity : AppCompatActivity() {
@@ -32,10 +37,10 @@ class ProdCrudActivity : AppCompatActivity() {
     private lateinit var txtQuantity: EditText
     private lateinit var spnTargetCompany: Spinner
     private lateinit var txtStartDate: EditText
-    private lateinit var txtDeliveryDate: EditText
 
+    private val viewModel: ProdViewModel by viewModels()
     private var currentId: String? = null
-    private val companies = arrayOf("Intel", "Amazon", "Walmart", "Dos Pinos")
+    private val categories = mutableListOf("Intel", "Amazon", "Walmart", "Dos Pinos")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,18 +66,23 @@ class ProdCrudActivity : AppCompatActivity() {
         txtQuantity = findViewById(R.id.txtQuantity)
         spnTargetCompany = findViewById(R.id.spnTargetCompany)
         txtStartDate = findViewById(R.id.txtStartDate)
-        txtDeliveryDate = findViewById(R.id.txtDeliveryDate)
 
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, companies)
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        spnTargetCompany.adapter = adapter
+        updateSpinner()
+
+        lifecycleScope.launch {
+            val fetched = viewModel.fetchCatalog()
+            if (fetched.isNotEmpty()) {
+                categories.clear()
+                categories.addAll(fetched)
+                updateSpinner()
+            }
+        }
 
         currentId = intent.getStringExtra(EXTRA_ID)
         if (!currentId.isNullOrEmpty()) {
             loadExistingData(currentId!!)
         } else {
             txtStartDate.setText(util.formatDateTime(LocalDateTime.now()))
-            txtDeliveryDate.setText(util.formatDateTime(LocalDateTime.now().plusDays(7)))
         }
 
         findViewById<Button>(R.id.btnSave).setOnClickListener { doSave() }
@@ -80,57 +90,49 @@ class ProdCrudActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnCancel).setOnClickListener { finish() }
     }
 
+    private fun updateSpinner() {
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, categories)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spnTargetCompany.adapter = adapter
+    }
+
     private fun loadExistingData(id: String) {
-        /*val item = ProdViewModel.getById(id) ?: return
-        txtId.setText(item.id)
-        txtId.isEnabled = false
-        txtName.setText(item.name)
-        txtFirstName.setText(item.firstName)
-        txtLastName.setText(item.lastName)
-        txtPhone.setText(item.phone.toString())
-        txtEmail.setText(item.email)
-        txtAddress.setText(item.address)
-        txtOrderNum.setText(item.orderNum)
-        chkProdA.isChecked = item.products.contains("Producto A")
-        chkProdB.isChecked = item.products.contains("Producto B")
-        chkProdC.isChecked = item.products.contains("Producto C")
-        txtQuantity.setText(item.quantity.toString())
-        val posComp = companies.indexOf(item.targetCompany)
-        if (posComp >= 0) spnTargetCompany.setSelection(posComp)
-        txtStartDate.setText(util.formatDateTime(item.startDate))
-        txtDeliveryDate.setText(util.formatDateTime(item.deliveryDateTime))*/
+        lifecycleScope.launch {
+            val item = viewModel.getById(id) ?: return@launch
+            txtId.setText(item.id)
+            txtId.isEnabled = false
+            txtName.setText(item.name)
+            txtFirstName.setText(item.firstName)
+            txtLastName.setText(item.lastName)
+            txtPhone.setText(if (item.phone > 0) item.phone.toString() else "")
+            txtEmail.setText(item.email)
+            txtAddress.setText(item.address)
+            txtOrderNum.setText(item.orderNumber)
+            chkProdA.isChecked = item.productName.contains("Producto A")
+            chkProdB.isChecked = item.productName.contains("Producto B")
+            chkProdC.isChecked = item.productName.contains("Producto C")
+            txtQuantity.setText(item.quantity.toString())
+            val pos = categories.indexOf(item.category)
+            if (pos >= 0) spnTargetCompany.setSelection(pos)
+            txtStartDate.setText(item.orderDate)
+        }
     }
 
     private fun doSave() {
         val id = txtId.text.toString().trim()
         val name = txtName.text.toString().trim()
+        val firstName = txtFirstName.text.toString().trim()
+        val lastName = txtLastName.text.toString().trim()
+        val phone = txtPhone.text.toString().toIntOrNull() ?: 0
+        val email = txtEmail.text.toString().trim()
+        val address = txtAddress.text.toString().trim()
         val orderNum = txtOrderNum.text.toString().trim()
         val qty = txtQuantity.text.toString().toIntOrNull() ?: 0
-
-        val price = qty.toDouble()
-        val totalPriceWithTax = price + (price * 13.0)
-
-        val barcode = orderNum
-        if (barcode == "INVALID") {
-            Toast.makeText(this, "Código de barras inválido", Toast.LENGTH_SHORT).show()
-            return
-        }
+        val category = spnTargetCompany.selectedItem?.toString() ?: ""
+        val startDate = txtStartDate.text.toString().trim()
 
         if (id.isEmpty() || name.isEmpty() || orderNum.isEmpty()) {
             Toast.makeText(this, "Por favor complete los campos requeridos.", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        if (qty <= 0) {
-            Toast.makeText(this, "La cantidad debe ser mayor a 0.", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val startDt = util.parseStringToDateTimeModern(txtStartDate.text.toString().trim()) ?: LocalDateTime.now()
-        val deliveryDt = util.parseStringToDateTimeModern(txtDeliveryDate.text.toString().trim()) ?: startDt.plusDays(7)
-
-        if (!deliveryDt.isAfter(startDt)) {
-            Toast.makeText(this, "La fecha de entrega debe ser posterior a la fecha de inicio.", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -139,29 +141,47 @@ class ProdCrudActivity : AppCompatActivity() {
         if (chkProdB.isChecked) selectedProds.add("Producto B")
         if (chkProdC.isChecked) selectedProds.add("Producto C")
 
+        val model = ProdModel(
+            id = id,
+            name = name,
+            firstName = firstName,
+            lastName = lastName,
+            phone = phone,
+            email = email,
+            address = address,
+            orderNumber = orderNum,
+            productName = if (selectedProds.isNotEmpty()) selectedProds.joinToString(", ") else "Producto General",
+            category = category,
+            quantity = qty,
+            totalAmount = qty * 100.0,
+            status = "PENDIENTE",
+            orderDate = startDate
+        )
 
-
-        if (currentId.isNullOrEmpty()) {
-            if (null != null) {
-                Toast.makeText(this, getString(R.string.TextDuplicateData), Toast.LENGTH_SHORT).show()
-                return
+        lifecycleScope.launch {
+            val success = viewModel.save(model, currentId.isNullOrEmpty())
+            if (success) {
+                Toast.makeText(this@ProdCrudActivity, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
+                finish()
+            } else {
+                Toast.makeText(this@ProdCrudActivity, getString(R.string.TextSaveError), Toast.LENGTH_SHORT).show()
             }
-            //ProdViewModel.save(item)
-        } else {
-            //ProdViewModel.update(item)
         }
-
-        Toast.makeText(this, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
-        finish()
     }
 
     private fun doDelete() {
         val id = txtId.text.toString().trim()
         if (id.isEmpty()) return
         util.showDialogCondition(this, getString(R.string.TextDeleteQuestion)) {
-            //ProdViewModel.delete(id)
-            Toast.makeText(this, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
-            finish()
+            lifecycleScope.launch {
+                val success = viewModel.delete(id)
+                if (success) {
+                    Toast.makeText(this@ProdCrudActivity, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
+                    finish()
+                } else {
+                    Toast.makeText(this@ProdCrudActivity, getString(R.string.TextDeleteError), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 

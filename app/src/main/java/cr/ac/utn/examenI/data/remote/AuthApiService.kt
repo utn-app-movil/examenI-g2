@@ -16,23 +16,12 @@ data class UserDto(
     val role: String
 )
 
-data class CurrencyCatalogDto(
-    val code: String,
-    val rate: Double
-)
-
-data class LoginCatalogsDto(
-    val currencies: List<CurrencyCatalogDto>? = null,
-    val provinces: List<String>? = null
-)
-
 data class LoginResponse(
     val token: String,
-    val user: UserDto,
-    val catalogs: LoginCatalogsDto? = null
+    val user: UserDto
 )
 
 interface AuthApiService {
     @POST("api/auth/login")
-    suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
+    suspend fun login(@Body request: LoginRequest): Response<ApiResponse<LoginResponse>>
 }

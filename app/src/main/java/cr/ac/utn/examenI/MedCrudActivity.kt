@@ -4,15 +4,19 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import cr.ac.utn.examenI.domain.model.MedModel
 import cr.ac.utn.examenI.util.EXTRA_ID
 import cr.ac.utn.examenI.util.util
+import cr.ac.utn.examenI.viewmodel.MedViewModel
+import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
 class MedCrudActivity : AppCompatActivity() {
@@ -23,12 +27,12 @@ class MedCrudActivity : AppCompatActivity() {
     private lateinit var txtPhone: EditText
     private lateinit var txtEmail: EditText
     private lateinit var txtAddress: EditText
-    private lateinit var txtBP: EditText
-    private lateinit var txtWeight: EditText
-    private lateinit var txtHeight: EditText
-    private lateinit var txtOxygen: EditText
+    private lateinit var txtDoctor: EditText
+    private lateinit var txtMedications: EditText
+    private lateinit var txtInstructions: EditText
     private lateinit var txtDateTime: EditText
 
+    private val viewModel: MedViewModel by viewModels()
     private var currentId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,11 +52,14 @@ class MedCrudActivity : AppCompatActivity() {
         txtPhone = findViewById(R.id.txtPhone)
         txtEmail = findViewById(R.id.txtEmail)
         txtAddress = findViewById(R.id.txtAddress)
-        txtBP = findViewById(R.id.txtBP)
-        txtWeight = findViewById(R.id.txtWeight)
-        txtHeight = findViewById(R.id.txtHeight)
-        txtOxygen = findViewById(R.id.txtOxygen)
+        txtDoctor = findViewById(R.id.txtBP) // reused id
+        txtMedications = findViewById(R.id.txtWeight) // reused id
+        txtInstructions = findViewById(R.id.txtHeight) // reused id
         txtDateTime = findViewById(R.id.txtDateTime)
+
+        lifecycleScope.launch {
+            viewModel.fetchCatalog()
+        }
 
         currentId = intent.getStringExtra(EXTRA_ID)
         if (!currentId.isNullOrEmpty()) {
@@ -67,71 +74,79 @@ class MedCrudActivity : AppCompatActivity() {
     }
 
     private fun loadExistingData(id: String) {
-        /*val item = MedViewModel.getById(id) ?: return
-        txtId.setText(item.id)
-        txtId.isEnabled = false
-        txtName.setText(item.name)
-        txtFirstName.setText(item.firstName)
-        txtLastName.setText(item.lastName)
-        txtPhone.setText(item.phone.toString())
-        txtEmail.setText(item.email)
-        txtAddress.setText(item.address)
-        txtBP.setText(item.bloodPressure)
-        txtWeight.setText(item.weight.toString())
-        txtHeight.setText(item.height.toString())
-        txtOxygen.setText(item.oxygenation.toString())
-        txtDateTime.setText(util.formatDateTime(item.checkDateTime))*/
+        lifecycleScope.launch {
+            val item = viewModel.getById(id) ?: return@launch
+            txtId.setText(item.id)
+            txtId.isEnabled = false
+            txtName.setText(item.name)
+            txtFirstName.setText(item.firstName)
+            txtLastName.setText(item.lastName)
+            txtPhone.setText(if (item.phone > 0) item.phone.toString() else "")
+            txtEmail.setText(item.email)
+            txtAddress.setText(item.address)
+            txtDoctor.setText(item.doctor)
+            txtMedications.setText(item.medications)
+            txtInstructions.setText(item.instructions)
+            txtDateTime.setText(item.prescriptionDate)
+        }
     }
 
     private fun doSave() {
         val id = txtId.text.toString().trim()
         val name = txtName.text.toString().trim()
-        val bp = txtBP.text.toString().trim()
+        val firstName = txtFirstName.text.toString().trim()
+        val lastName = txtLastName.text.toString().trim()
+        val phone = txtPhone.text.toString().toIntOrNull() ?: 0
+        val email = txtEmail.text.toString().trim()
+        val address = txtAddress.text.toString().trim()
+        val doctor = txtDoctor.text.toString().trim()
+        val meds = txtMedications.text.toString().trim()
+        val instructions = txtInstructions.text.toString().trim()
         val dateTimeStr = txtDateTime.text.toString().trim()
 
-        val intervalHours = 0
-        val dailyDoses = 24 / intervalHours
-
-        val chkPrescription = CheckBox(this)
-        val isPrescriptionRequired = !chkPrescription.isChecked
-
-        if (id.isEmpty() || name.isEmpty() || bp.isEmpty()) {
+        if (id.isEmpty() || name.isEmpty() || doctor.isEmpty() || meds.isEmpty()) {
             Toast.makeText(this, "Por favor complete los campos requeridos.", Toast.LENGTH_SHORT).show()
             return
         }
 
-        // Validate Blood Pressure format 120/80
-        val bpRegex = Regex("""^\d{2,3}/\d{2,3}$""")
-        if (!bpRegex.matches(bp)) {
-            Toast.makeText(this, "Formato de presión arterial debe ser 120/80.", Toast.LENGTH_SHORT).show()
-            return
-        }
+        val model = MedModel(
+            id = id,
+            name = name,
+            firstName = firstName,
+            lastName = lastName,
+            phone = phone,
+            email = email,
+            address = address,
+            doctor = doctor,
+            medications = meds,
+            instructions = instructions,
+            prescriptionDate = dateTimeStr
+        )
 
-        val dt = util.parseStringToDateTimeModern(dateTimeStr) ?: LocalDateTime.now()
-
-
-
-        if (currentId.isNullOrEmpty()) {
-            if (null != null) {
-                Toast.makeText(this, getString(R.string.TextDuplicateData), Toast.LENGTH_SHORT).show()
-                return
+        lifecycleScope.launch {
+            val success = viewModel.save(model, currentId.isNullOrEmpty())
+            if (success) {
+                Toast.makeText(this@MedCrudActivity, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
+                finish()
+            } else {
+                Toast.makeText(this@MedCrudActivity, getString(R.string.TextSaveError), Toast.LENGTH_SHORT).show()
             }
-            //MedViewModel.save(item)
-        } else {
-            //MedViewModel.update(item)
         }
-
-        Toast.makeText(this, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
-        finish()
     }
 
     private fun doDelete() {
         val id = txtId.text.toString().trim()
         if (id.isEmpty()) return
         util.showDialogCondition(this, getString(R.string.TextDeleteQuestion)) {
-            //MedViewModel.delete(id)
-            Toast.makeText(this, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
-            finish()
+            lifecycleScope.launch {
+                val success = viewModel.delete(id)
+                if (success) {
+                    Toast.makeText(this@MedCrudActivity, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
+                    finish()
+                } else {
+                    Toast.makeText(this@MedCrudActivity, getString(R.string.TextDeleteError), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 

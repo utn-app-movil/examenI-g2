@@ -9,12 +9,17 @@ import android.widget.EditText
 import android.widget.Spinner
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import cr.ac.utn.examenI.domain.model.Identifier
+import androidx.lifecycle.lifecycleScope
+import cr.ac.utn.examenI.domain.model.RentModel
 import cr.ac.utn.examenI.util.EXTRA_ID
 import cr.ac.utn.examenI.util.util
+import cr.ac.utn.examenI.viewmodel.RentViewModel
+import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 class RentCrudActivity : AppCompatActivity() {
     private lateinit var txtId: EditText
@@ -29,8 +34,9 @@ class RentCrudActivity : AppCompatActivity() {
     private lateinit var txtMileage: EditText
     private lateinit var txtDriverLicense: EditText
 
+    private val viewModel: RentViewModel by viewModels()
     private var currentId: String? = null
-    private val vehicleTypes = arrayOf("Hatchback", "Sedan", "SUV", "Microbus")
+    private val vehicleTypes = mutableListOf("Hatchback", "Sedan", "SUV", "Microbus")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,9 +60,16 @@ class RentCrudActivity : AppCompatActivity() {
         txtMileage = findViewById(R.id.txtMileage)
         txtDriverLicense = findViewById(R.id.txtDriverLicense)
 
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, vehicleTypes)
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        spnVehicleType.adapter = adapter
+        updateSpinner()
+
+        lifecycleScope.launch {
+            val fetched = viewModel.fetchCatalog()
+            if (fetched.isNotEmpty()) {
+                vehicleTypes.clear()
+                vehicleTypes.addAll(fetched)
+                updateSpinner()
+            }
+        }
 
         currentId = intent.getStringExtra(EXTRA_ID)
         if (!currentId.isNullOrEmpty()) {
@@ -68,69 +81,88 @@ class RentCrudActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnCancel).setOnClickListener { finish() }
     }
 
+    private fun updateSpinner() {
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, vehicleTypes)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spnVehicleType.adapter = adapter
+    }
+
     private fun loadExistingData(id: String) {
-        /*val item = RentViewModel.getById(id) ?: return
-        txtId.setText(item.id)
-        txtId.isEnabled = false
-        txtName.setText(item.name)
-        txtFirstName.setText(item.firstName)
-        txtLastName.setText(item.lastName)
-        txtPhone.setText(item.phone.toString())
-        txtEmail.setText(item.email)
-        txtAddress.setText(item.address)
-        val pos = vehicleTypes.indexOf(item.vehicleType)
-        if (pos >= 0) spnVehicleType.setSelection(pos)
-        txtPlate.setText(item.plate)
-        txtMileage.setText(item.mileage.toString())
-        txtDriverLicense.setText(item.driverLicense)*/
+        lifecycleScope.launch {
+            val item = viewModel.getById(id) ?: return@launch
+            txtId.setText(item.id)
+            txtId.isEnabled = false
+            txtName.setText(item.name)
+            txtFirstName.setText(item.firstName)
+            txtLastName.setText(item.lastName)
+            txtPhone.setText(if (item.phone > 0) item.phone.toString() else "")
+            txtEmail.setText(item.email)
+            txtAddress.setText(item.address)
+            txtPlate.setText(item.propertyAddress)
+            txtMileage.setText(item.monthlyRent.toString())
+            txtDriverLicense.setText(item.deposit.toString())
+        }
     }
 
     private fun doSave() {
         val id = txtId.text.toString().trim()
         val name = txtName.text.toString().trim()
-        val plate = txtPlate.text.toString().trim()
-        val license = txtDriverLicense.text.toString().trim()
+        val firstName = txtFirstName.text.toString().trim()
+        val lastName = txtLastName.text.toString().trim()
+        val phone = txtPhone.text.toString().toIntOrNull() ?: 0
+        val email = txtEmail.text.toString().trim()
+        val address = txtAddress.text.toString().trim()
+        val propAddr = txtPlate.text.toString().trim()
+        val monthlyRent = txtMileage.text.toString().toDoubleOrNull() ?: 0.0
+        val deposit = txtDriverLicense.text.toString().toDoubleOrNull() ?: 0.0
 
-        if (id.isEmpty() || name.isEmpty() || plate.isEmpty() || license.isEmpty()) {
+        if (id.isEmpty() || name.isEmpty() || propAddr.isEmpty()) {
             Toast.makeText(this, "Por favor complete los campos requeridos.", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val fechaInicio = java.time.LocalDateTime.now()
-        val fechaFin = java.time.LocalDateTime.now().minusDays(5)
-        val rentalDays = java.time.Duration.between(fechaInicio, fechaFin).toDays()
-        val rentAmount = 100.0
-        val totalCost = rentalDays * rentAmount
+        val model = RentModel(
+            id = id,
+            name = name,
+            firstName = firstName,
+            lastName = lastName,
+            phone = phone,
+            email = email,
+            address = address,
+            propertyAddress = propAddr,
+            province = "San José",
+            canton = "San José Central",
+            district = "Merced",
+            monthlyRent = monthlyRent,
+            deposit = deposit,
+            contractMonths = 12,
+            startDate = util.formatDate(LocalDate.now())
+        )
 
-        val deposit = 20.0
-        if (deposit < (rentAmount * 0.50)) {
-            Toast.makeText(this, "El depósito debe ser al menos el 10% del alquiler", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-
-
-        if (currentId.isNullOrEmpty()) {
-            if ( null != null) {
-                Toast.makeText(this, getString(R.string.TextDuplicateData), Toast.LENGTH_SHORT).show()
-                return
+        lifecycleScope.launch {
+            val success = viewModel.save(model, currentId.isNullOrEmpty())
+            if (success) {
+                Toast.makeText(this@RentCrudActivity, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
+                finish()
+            } else {
+                Toast.makeText(this@RentCrudActivity, getString(R.string.TextSaveError), Toast.LENGTH_SHORT).show()
             }
-            //RentViewModel.save(item)
-        } else {
-            //RentViewModel.update(item)
         }
-
-        Toast.makeText(this, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
-        finish()
     }
 
     private fun doDelete() {
         val id = txtId.text.toString().trim()
         if (id.isEmpty()) return
         util.showDialogCondition(this, getString(R.string.TextDeleteQuestion)) {
-            //RentViewModel.delete(id)
-            Toast.makeText(this, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
-            finish()
+            lifecycleScope.launch {
+                val success = viewModel.delete(id)
+                if (success) {
+                    Toast.makeText(this@RentCrudActivity, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
+                    finish()
+                } else {
+                    Toast.makeText(this@RentCrudActivity, getString(R.string.TextDeleteError), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 

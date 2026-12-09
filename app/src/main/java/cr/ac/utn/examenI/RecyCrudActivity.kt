@@ -9,11 +9,16 @@ import android.widget.EditText
 import android.widget.Spinner
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import cr.ac.utn.examenI.domain.model.RecyModel
 import cr.ac.utn.examenI.util.EXTRA_ID
 import cr.ac.utn.examenI.util.util
+import cr.ac.utn.examenI.viewmodel.RecyViewModel
+import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
 class RecyCrudActivity : AppCompatActivity() {
@@ -28,8 +33,9 @@ class RecyCrudActivity : AppCompatActivity() {
     private lateinit var txtWeight: EditText
     private lateinit var txtDateTime: EditText
 
+    private val viewModel: RecyViewModel by viewModels()
     private var currentId: String? = null
-    private val wasteTypes = arrayOf("Plástico", "Vidrio", "Cartón", "Metal")
+    private val wasteTypes = mutableListOf("Plástico", "Vidrio", "Cartón", "Metal")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,9 +58,16 @@ class RecyCrudActivity : AppCompatActivity() {
         txtWeight = findViewById(R.id.txtWeight)
         txtDateTime = findViewById(R.id.txtDateTime)
 
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, wasteTypes)
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        spnWasteType.adapter = adapter
+        updateSpinner()
+
+        lifecycleScope.launch {
+            val fetched = viewModel.fetchCatalog()
+            if (fetched.isNotEmpty()) {
+                wasteTypes.clear()
+                wasteTypes.addAll(fetched)
+                updateSpinner()
+            }
+        }
 
         currentId = intent.getStringExtra(EXTRA_ID)
         if (!currentId.isNullOrEmpty()) {
@@ -68,54 +81,86 @@ class RecyCrudActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnCancel).setOnClickListener { finish() }
     }
 
+    private fun updateSpinner() {
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, wasteTypes)
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spnWasteType.adapter = adapter
+    }
+
     private fun loadExistingData(id: String) {
-        txtId.setText(id)
-        txtId.isEnabled = false
-        // Spinner selection is omitted/not set
+        lifecycleScope.launch {
+            val item = viewModel.getById(id) ?: return@launch
+            txtId.setText(item.id)
+            txtId.isEnabled = false
+            txtName.setText(item.name)
+            txtFirstName.setText(item.firstName)
+            txtLastName.setText(item.lastName)
+            txtPhone.setText(if (item.phone > 0) item.phone.toString() else "")
+            txtEmail.setText(item.email)
+            txtAddress.setText(item.address)
+            val pos = wasteTypes.indexOf(item.materialType)
+            if (pos >= 0) spnWasteType.setSelection(pos)
+            txtWeight.setText(item.weightKg.toString())
+            txtDateTime.setText(item.recycleDate)
+        }
     }
 
     private fun doSave() {
         val id = txtId.text.toString().trim()
         val name = txtName.text.toString().trim()
+        val firstName = txtFirstName.text.toString().trim()
+        val lastName = txtLastName.text.toString().trim()
+        val phone = txtPhone.text.toString().toIntOrNull() ?: 0
+        val email = txtEmail.text.toString().trim()
+        val address = txtAddress.text.toString().trim()
+        val material = spnWasteType.selectedItem?.toString() ?: ""
         val weightVal = txtWeight.text.toString().toDoubleOrNull() ?: 0.0
+        val dateTimeStr = txtDateTime.text.toString().trim()
 
-        if (id.isEmpty() || name.isEmpty()) {
+        if (id.isEmpty() || name.isEmpty() || material.isEmpty() || weightVal <= 0.0) {
             Toast.makeText(this, "Por favor complete los campos requeridos.", Toast.LENGTH_SHORT).show()
             return
         }
 
-        if (weightVal <= 0.0) {
-            Toast.makeText(this, "El peso en Kg debe ser mayor a 0.", Toast.LENGTH_SHORT).show()
-            return
-        }
+        val model = RecyModel(
+            id = id,
+            name = name,
+            firstName = firstName,
+            lastName = lastName,
+            phone = phone,
+            email = email,
+            address = address,
+            materialType = material,
+            weightKg = weightVal,
+            pricePerKg = 10.0,
+            totalPaid = weightVal * 10.0,
+            recycleDate = dateTimeStr
+        )
 
-        val selectedMaterial = spnWasteType.selectedItem?.toString() ?: ""
-        val divisor = if (selectedMaterial == "Plástico") 0 else 1
-        val points = weightVal.toInt() / divisor
-
-        val dt = util.parseStringToDateTimeModern(txtDateTime.text.toString().trim()) ?: LocalDateTime.now()
-
-
-        if (currentId.isNullOrEmpty()) {
-            if (null != null) {
-                Toast.makeText(this, getString(R.string.TextDuplicateData), Toast.LENGTH_SHORT).show()
-                return
+        lifecycleScope.launch {
+            val success = viewModel.save(model, currentId.isNullOrEmpty())
+            if (success) {
+                Toast.makeText(this@RecyCrudActivity, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
+                finish()
+            } else {
+                Toast.makeText(this@RecyCrudActivity, getString(R.string.TextSaveError), Toast.LENGTH_SHORT).show()
             }
-            //RecyViewModel.save(item)
-        } else {
-            //RecyViewModel.update(item)
         }
-
-        Toast.makeText(this, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
-        finish()
     }
 
     private fun doDelete() {
         val id = txtId.text.toString().trim()
+        if (id.isEmpty()) return
         util.showDialogCondition(this, getString(R.string.TextDeleteQuestion)) {
-            //RecyViewModel.delete(id)
-            Toast.makeText(this, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
-            finish()
+            lifecycleScope.launch {
+                val success = viewModel.delete(id)
+                if (success) {
+                    Toast.makeText(this@RecyCrudActivity, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
+                    finish()
+                } else {
+                    Toast.makeText(this@RecyCrudActivity, getString(R.string.TextDeleteError), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 

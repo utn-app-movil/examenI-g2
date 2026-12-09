@@ -22,5 +22,5 @@ data class ProvinceDto(
 
 interface TerritoryApiService {
     @GET("api/territory/hierarchy")
-    suspend fun getTerritoryHierarchy(): Response<List<ProvinceDto>>
+    suspend fun getTerritoryHierarchy(): Response<ApiResponse<List<ProvinceDto>>>
 }

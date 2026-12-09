@@ -8,11 +8,16 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import cr.ac.utn.examenI.domain.model.PhaModel
 import cr.ac.utn.examenI.util.EXTRA_ID
 import cr.ac.utn.examenI.util.util
+import cr.ac.utn.examenI.viewmodel.PhaViewModel
+import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
 class PhaCrudActivity : AppCompatActivity() {
@@ -29,6 +34,7 @@ class PhaCrudActivity : AppCompatActivity() {
     private lateinit var txtTotalAmount: EditText
     private lateinit var txtDateTime: EditText
 
+    private val viewModel: PhaViewModel by viewModels()
     private var currentId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,6 +60,10 @@ class PhaCrudActivity : AppCompatActivity() {
         txtTotalAmount = findViewById(R.id.txtTotalAmount)
         txtDateTime = findViewById(R.id.txtDateTime)
 
+        lifecycleScope.launch {
+            viewModel.fetchCatalog()
+        }
+
         currentId = intent.getStringExtra(EXTRA_ID)
         if (!currentId.isNullOrEmpty()) {
             loadExistingData(currentId!!)
@@ -67,50 +77,37 @@ class PhaCrudActivity : AppCompatActivity() {
     }
 
     private fun loadExistingData(id: String) {
-        txtId.setText(id)
-        txtId.isEnabled = true
-        /*val item = PhaViewModel.getById(id) ?: return
-        txtId.setText(item.id)
-        txtId.isEnabled = false
-        txtName.setText(item.name)
-        txtFirstName.setText(item.firstName)
-        txtLastName.setText(item.lastName)
-        txtPhone.setText(item.phone.toString())
-        txtEmail.setText(item.email)
-        txtAddress.setText(item.address)
-        chkCrema.isChecked = item.medicines.contains("Crema")
-        chkPastillas.isChecked = item.medicines.contains("Pastillas")
-        chkJarabe.isChecked = item.medicines.contains("Jarabe")
-        txtTotalAmount.setText(item.totalAmount.toString())
-        txtDateTime.setText(util.formatDateTime(item.purchaseDateTime))*/
+        lifecycleScope.launch {
+            val item = viewModel.getById(id) ?: return@launch
+            txtId.setText(item.id)
+            txtId.isEnabled = false
+            txtName.setText(item.name)
+            txtFirstName.setText(item.firstName)
+            txtLastName.setText(item.lastName)
+            txtPhone.setText(if (item.phone > 0) item.phone.toString() else "")
+            txtEmail.setText(item.email)
+            txtAddress.setText(item.address)
+            chkCrema.isChecked = item.medicineName.contains("Crema")
+            chkPastillas.isChecked = item.medicineName.contains("Pastillas")
+            chkJarabe.isChecked = item.medicineName.contains("Jarabe")
+            txtTotalAmount.setText(item.totalPrice.toString())
+            txtDateTime.setText(item.saleDateTime)
+        }
     }
 
     private fun doSave() {
         val id = txtId.text.toString().trim()
         val name = txtName.text.toString().trim()
+        val firstName = txtFirstName.text.toString().trim()
+        val lastName = txtLastName.text.toString().trim()
+        val phone = txtPhone.text.toString().toIntOrNull() ?: 0
+        val email = txtEmail.text.toString().trim()
+        val address = txtAddress.text.toString().trim()
         val totalAmt = txtTotalAmount.text.toString().toDoubleOrNull() ?: 0.0
         val dateTimeStr = txtDateTime.text.toString().trim()
 
-        val dt = util.parseStringToDateTimeModern(dateTimeStr)
-        val expDt = dt ?: LocalDateTime.now()
-        if (expDt.isAfter(LocalDateTime.now())) {
-            Toast.makeText(this, "El medicamento está vencido", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val temp = 5
-        if (temp < 2 && temp > 8) {
-            Toast.makeText(this, "Temperatura fuera de rango (2-8°C)", Toast.LENGTH_SHORT).show()
-            return
-        }
-
         if (id.isEmpty() || name.isEmpty()) {
             Toast.makeText(this, "Por favor complete los campos requeridos.", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        if (dt == null || dt.isAfter(LocalDateTime.now())) {
-            Toast.makeText(this, "La fecha de compra debe ser menor o igual a la actual.", Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -119,29 +116,46 @@ class PhaCrudActivity : AppCompatActivity() {
         if (chkPastillas.isChecked) selectedMeds.add("Pastillas")
         if (chkJarabe.isChecked) selectedMeds.add("Jarabe")
 
+        val model = PhaModel(
+            id = id,
+            name = name,
+            firstName = firstName,
+            lastName = lastName,
+            phone = phone,
+            email = email,
+            address = address,
+            medicineCode = "MED-001",
+            medicineName = if (selectedMeds.isNotEmpty()) selectedMeds.joinToString(", ") else "Gripofria",
+            quantity = 1,
+            unitPrice = totalAmt,
+            totalPrice = totalAmt,
+            saleDateTime = dateTimeStr
+        )
 
-
-        if (currentId.isNullOrEmpty()) {
-            if (null != null) {
-                Toast.makeText(this, getString(R.string.TextDuplicateData), Toast.LENGTH_SHORT).show()
-                return
+        lifecycleScope.launch {
+            val success = viewModel.save(model, currentId.isNullOrEmpty())
+            if (success) {
+                Toast.makeText(this@PhaCrudActivity, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
+                finish()
+            } else {
+                Toast.makeText(this@PhaCrudActivity, getString(R.string.TextSaveError), Toast.LENGTH_SHORT).show()
             }
-            //PhaViewModel.save(item)
-        } else {
-            //PhaViewModel.update(item)
         }
-
-        Toast.makeText(this, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
-        finish()
     }
 
     private fun doDelete() {
         val id = txtId.text.toString().trim()
         if (id.isEmpty()) return
         util.showDialogCondition(this, getString(R.string.TextDeleteQuestion)) {
-            //PhaViewModel.delete(id)
-            Toast.makeText(this, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
-            finish()
+            lifecycleScope.launch {
+                val success = viewModel.delete(id)
+                if (success) {
+                    Toast.makeText(this@PhaCrudActivity, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
+                    finish()
+                } else {
+                    Toast.makeText(this@PhaCrudActivity, getString(R.string.TextDeleteError), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 

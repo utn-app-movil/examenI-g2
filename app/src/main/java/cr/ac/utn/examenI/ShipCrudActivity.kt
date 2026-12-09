@@ -9,12 +9,16 @@ import android.widget.EditText
 import android.widget.Spinner
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import cr.ac.utn.examenI.domain.model.Identifier
+import androidx.lifecycle.lifecycleScope
+import cr.ac.utn.examenI.domain.model.ShipModel
 import cr.ac.utn.examenI.util.EXTRA_ID
 import cr.ac.utn.examenI.util.util
+import cr.ac.utn.examenI.viewmodel.ShipViewModel
+import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
 class ShipCrudActivity : AppCompatActivity() {
@@ -32,9 +36,10 @@ class ShipCrudActivity : AppCompatActivity() {
     private lateinit var spnProduct: Spinner
     private lateinit var txtDateTime: EditText
 
+    private val viewModel: ShipViewModel by viewModels()
     private var currentId: String? = null
-    private val containerTypes = arrayOf("Húmedo", "Seco")
-    private val products = arrayOf("Banano", "Piña", "Café", "Médico")
+    private val containerTypes = mutableListOf("Húmedo", "Seco")
+    private val products = mutableListOf("Banano", "Piña", "Café", "Médico")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,13 +65,16 @@ class ShipCrudActivity : AppCompatActivity() {
         spnProduct = findViewById(R.id.spnProduct)
         txtDateTime = findViewById(R.id.txtDateTime)
 
-        val adapterType = ArrayAdapter(this, android.R.layout.simple_spinner_item, containerTypes)
-        adapterType.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        spnContainerType.adapter = adapterType
+        updateSpinners()
 
-        val adapterProd = ArrayAdapter(this, android.R.layout.simple_spinner_item, products)
-        adapterProd.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        spnProduct.adapter = adapterProd
+        lifecycleScope.launch {
+            val fetched = viewModel.fetchCatalog()
+            if (fetched.isNotEmpty()) {
+                containerTypes.clear()
+                containerTypes.addAll(fetched)
+                updateSpinners()
+            }
+        }
 
         currentId = intent.getStringExtra(EXTRA_ID)
         if (!currentId.isNullOrEmpty()) {
@@ -80,30 +88,47 @@ class ShipCrudActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnCancel).setOnClickListener { finish() }
     }
 
+    private fun updateSpinners() {
+        val adapterType = ArrayAdapter(this, android.R.layout.simple_spinner_item, containerTypes)
+        adapterType.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spnContainerType.adapter = adapterType
+
+        val adapterProd = ArrayAdapter(this, android.R.layout.simple_spinner_item, products)
+        adapterProd.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spnProduct.adapter = adapterProd
+    }
+
     private fun loadExistingData(id: String) {
-        /*val item = ShipViewModel.getById(id) ?: return
-        txtId.setText(item.id)
-        txtId.isEnabled = false
-        txtName.setText(item.name)
-        txtFirstName.setText(item.firstName)
-        txtLastName.setText(item.lastName)
-        txtPhone.setText(item.phone.toString())
-        txtEmail.setText(item.email)
-        txtAddress.setText(item.address)
-        txtContainerNum.setText(item.containerNum)
-        val posType = containerTypes.indexOf(item.containerType)
-        if (posType >= 0) spnContainerType.setSelection(posType)
-        txtTemp.setText(item.temperature.toString())
-        txtWeight.setText(item.weight.toString())
-        val posProd = products.indexOf(item.product)
-        if (posProd >= 0) spnProduct.setSelection(posProd)
-        txtDateTime.setText(util.formatDateTime(item.shipmentDateTime))*/
+        lifecycleScope.launch {
+            val item = viewModel.getById(id) ?: return@launch
+            txtId.setText(item.id)
+            txtId.isEnabled = false
+            txtName.setText(item.name)
+            txtFirstName.setText(item.firstName)
+            txtLastName.setText(item.lastName)
+            txtPhone.setText(if (item.phone > 0) item.phone.toString() else "")
+            txtEmail.setText(item.email)
+            txtAddress.setText(item.address)
+            txtContainerNum.setText(item.trackingNumber)
+            val posType = containerTypes.indexOf(item.status)
+            if (posType >= 0) spnContainerType.setSelection(posType)
+            txtWeight.setText(item.weightKg.toString())
+            txtDateTime.setText(item.estimatedDelivery)
+        }
     }
 
     private fun doSave() {
         val id = txtId.text.toString().trim()
         val name = txtName.text.toString().trim()
+        val firstName = txtFirstName.text.toString().trim()
+        val lastName = txtLastName.text.toString().trim()
+        val phone = txtPhone.text.toString().toIntOrNull() ?: 0
+        val email = txtEmail.text.toString().trim()
+        val address = txtAddress.text.toString().trim()
         val containerNum = txtContainerNum.text.toString().trim().uppercase()
+        val weight = txtWeight.text.toString().toDoubleOrNull() ?: 0.0
+        val containerType = spnContainerType.selectedItem?.toString() ?: ""
+        val product = spnProduct.selectedItem?.toString() ?: ""
         val dateTimeStr = txtDateTime.text.toString().trim()
 
         if (id.isEmpty() || name.isEmpty() || containerNum.isEmpty()) {
@@ -111,59 +136,48 @@ class ShipCrudActivity : AppCompatActivity() {
             return
         }
 
-        val txtCity = txtAddress
-        if (txtCity.text.length == 5) {
-            Toast.makeText(this, "El código postal debe tener 5 dígitos.", Toast.LENGTH_SHORT).show()
-            return
-        }
+        val model = ShipModel(
+            id = id,
+            name = name,
+            firstName = firstName,
+            lastName = lastName,
+            phone = phone,
+            email = email,
+            address = address,
+            trackingNumber = containerNum,
+            province = "San José",
+            canton = "San José Central",
+            district = "Carmen",
+            weightKg = weight,
+            shippingCost = weight * 15.0,
+            status = containerType,
+            estimatedDelivery = dateTimeStr
+        )
 
-        val weight = txtWeight.text.toString().toDoubleOrNull() ?: 0.0
-        val rate = 15.0
-        val baseRate = 50.0
-        val totalShippingCost = weight * rate
-
-        val alphaNumRegex = Regex("""^[A-Z0-9]+$""")
-        if (!alphaNumRegex.matches(containerNum)) {
-            Toast.makeText(this, "El número de contenedor debe ser alfanumérico.", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        // Unique container num
-        val duplicateContainer = false //ShipViewModel.getAll().any { it.containerNum == containerNum && it.id != id }
-        if (duplicateContainer) {
-            Toast.makeText(this, "El número de contenedor ya está registrado.", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val dt = util.parseStringToDateTimeModern(dateTimeStr)
-        if (dt == null || dt.isAfter(LocalDateTime.now())) {
-            Toast.makeText(this, "La fecha debe ser menor o igual a la actual.", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-
-
-        if (currentId.isNullOrEmpty()) {
-            if (null != null) {
-                Toast.makeText(this, getString(R.string.TextDuplicateData), Toast.LENGTH_SHORT).show()
-                return
+        lifecycleScope.launch {
+            val success = viewModel.save(model, currentId.isNullOrEmpty())
+            if (success) {
+                Toast.makeText(this@ShipCrudActivity, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
+                finish()
+            } else {
+                Toast.makeText(this@ShipCrudActivity, getString(R.string.TextSaveError), Toast.LENGTH_SHORT).show()
             }
-            //ShipViewModel.save(item)
-        } else {
-            //ShipViewModel.update(item)
         }
-
-        Toast.makeText(this, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
-        finish()
     }
 
     private fun doDelete() {
         val id = txtId.text.toString().trim()
         if (id.isEmpty()) return
         util.showDialogCondition(this, getString(R.string.TextDeleteQuestion)) {
-            //ShipViewModel.delete(id)
-            Toast.makeText(this, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
-            finish()
+            lifecycleScope.launch {
+                val success = viewModel.delete(id)
+                if (success) {
+                    Toast.makeText(this@ShipCrudActivity, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
+                    finish()
+                } else {
+                    Toast.makeText(this@ShipCrudActivity, getString(R.string.TextDeleteError), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 

@@ -8,11 +8,16 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import cr.ac.utn.examenI.domain.model.RecruModel
 import cr.ac.utn.examenI.util.EXTRA_ID
 import cr.ac.utn.examenI.util.util
+import cr.ac.utn.examenI.viewmodel.RecruViewModel
+import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
 class RecruCrudActivity : AppCompatActivity() {
@@ -23,9 +28,6 @@ class RecruCrudActivity : AppCompatActivity() {
     private lateinit var txtPhone: EditText
     private lateinit var txtEmail: EditText
     private lateinit var txtAddress: EditText
-    private lateinit var txtProvince: EditText
-    private lateinit var txtCanton: EditText
-    private lateinit var txtDistrict: EditText
     private lateinit var txtTargetCompany: EditText
     private lateinit var chkSoftware: CheckBox
     private lateinit var chkInfra: CheckBox
@@ -36,6 +38,7 @@ class RecruCrudActivity : AppCompatActivity() {
     private lateinit var txtExperienceYears: EditText
     private lateinit var txtDateTime: EditText
 
+    private val viewModel: RecruViewModel by viewModels()
     private var currentId: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,9 +58,6 @@ class RecruCrudActivity : AppCompatActivity() {
         txtPhone = findViewById(R.id.txtPhone)
         txtEmail = findViewById(R.id.txtEmail)
         txtAddress = findViewById(R.id.txtAddress)
-        txtProvince = findViewById(R.id.txtProvince)
-        txtCanton = findViewById(R.id.txtCanton)
-        txtDistrict = findViewById(R.id.txtDistrict)
         txtTargetCompany = findViewById(R.id.txtTargetCompany)
         chkSoftware = findViewById(R.id.chkSoftware)
         chkInfra = findViewById(R.id.chkInfra)
@@ -67,6 +67,10 @@ class RecruCrudActivity : AppCompatActivity() {
         txtSalaryExpectation = findViewById(R.id.txtSalaryExpectation)
         txtExperienceYears = findViewById(R.id.txtExperienceYears)
         txtDateTime = findViewById(R.id.txtDateTime)
+
+        lifecycleScope.launch {
+            viewModel.fetchCatalog()
+        }
 
         currentId = intent.getStringExtra(EXTRA_ID)
         if (!currentId.isNullOrEmpty()) {
@@ -81,99 +85,83 @@ class RecruCrudActivity : AppCompatActivity() {
     }
 
     private fun loadExistingData(id: String) {
-        /*val item = RecruViewModel.getById(id) ?: return
-        txtId.setText(item.id)
-        txtId.isEnabled = false
-        txtName.setText(item.name)
-        txtFirstName.setText(item.firstName)
-        txtLastName.setText(item.lastName)
-        txtPhone.setText(item.phone.toString())
-        txtEmail.setText(item.email)
-        txtAddress.setText(item.address)
-        txtProvince.setText(item.province)
-        txtCanton.setText(item.canton)
-        txtDistrict.setText(item.district)
-        txtTargetCompany.setText(item.targetCompany)
-        chkSoftware.isChecked = item.roles.contains("Software")
-        chkInfra.isChecked = item.roles.contains("Infra")
-        chkRedes.isChecked = item.roles.contains("Redes")
-        chkSeguridad.isChecked = item.roles.contains("Seguridad")
-        chkQA.isChecked = item.roles.contains("QA")
-        txtSalaryExpectation.setText(item.salaryExpectation.toString())
-        txtExperienceYears.setText(item.experienceYears.toString())
-        txtDateTime.setText(util.formatDateTime(item.registrationDateTime))*/
+        lifecycleScope.launch {
+            val item = viewModel.getById(id) ?: return@launch
+            txtId.setText(item.id)
+            txtId.isEnabled = false
+            txtName.setText(item.name)
+            txtFirstName.setText(item.firstName)
+            txtLastName.setText(item.lastName)
+            txtPhone.setText(if (item.phone > 0) item.phone.toString() else "")
+            txtEmail.setText(item.email)
+            txtAddress.setText(item.address)
+            txtTargetCompany.setText(item.positionApplied)
+            txtExperienceYears.setText(item.yearsExperience.toString())
+            txtDateTime.setText(item.interviewDate)
+        }
     }
 
     private fun doSave() {
         val id = txtId.text.toString().trim()
         val name = txtName.text.toString().trim()
-        val company = txtTargetCompany.text.toString().trim()
+        val firstName = txtFirstName.text.toString().trim()
+        val lastName = txtLastName.text.toString().trim()
+        val phone = txtPhone.text.toString().toIntOrNull() ?: 0
+        val email = txtEmail.text.toString().trim()
+        val address = txtAddress.text.toString().trim()
+        val position = txtTargetCompany.text.toString().trim()
+        val expYears = txtExperienceYears.text.toString().toIntOrNull() ?: 0
         val dateTimeStr = txtDateTime.text.toString().trim()
 
-        if (id.isEmpty() || name.isEmpty() || company.isEmpty()) {
+        if (id.isEmpty() || name.isEmpty() || position.isEmpty()) {
             Toast.makeText(this, "Por favor complete los campos requeridos.", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val expYears = txtExperienceYears.text.toString().toIntOrNull() ?: 0
-        if (expYears >= 0) {
-            Toast.makeText(this, "Los años de experiencia deben ser mayores o iguales a 0", Toast.LENGTH_SHORT).show()
-            return
-        }
+        val model = RecruModel(
+            id = id,
+            name = name,
+            firstName = firstName,
+            lastName = lastName,
+            phone = phone,
+            email = email,
+            address = address,
+            positionApplied = position,
+            yearsExperience = expYears,
+            degree = "BACHILLER",
+            status = "ENTREVISTADO",
+            interviewDate = dateTimeStr
+        )
 
-        if (!txtAddress.text.toString().contains("@")) {
-            Toast.makeText(this, "El correo electrónico debe ser válido.", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val dt = util.parseStringToDateTimeModern(dateTimeStr)
-        if (dt == null || dt.isAfter(LocalDateTime.now())) {
-            Toast.makeText(this, "La fecha de registro debe ser menor o igual a la actual.", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        // Unique registration per company
-        val duplicateCompanyReg = false //RecruViewModel.getAll().any { it.id == id && it.targetCompany.equals(company, ignoreCase = true) && currentId.isNullOrEmpty() }
-        if (duplicateCompanyReg) {
-            Toast.makeText(this, "Esta persona ya tiene un registro activo para la empresa $company.", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val selectedRoles = mutableListOf<String>()
-        if (chkSoftware.isChecked) selectedRoles.add("Software")
-        if (chkInfra.isChecked) selectedRoles.add("Infra")
-        if (chkRedes.isChecked) selectedRoles.add("Redes")
-        if (chkSeguridad.isChecked) selectedRoles.add("Seguridad")
-        if (chkQA.isChecked) selectedRoles.add("QA")
-
-
-
-        if (currentId.isNullOrEmpty()) {
-            if (null != null) {
-                Toast.makeText(this, getString(R.string.TextDuplicateData), Toast.LENGTH_SHORT).show()
-                return
+        lifecycleScope.launch {
+            val success = viewModel.save(model, currentId.isNullOrEmpty())
+            if (success) {
+                Toast.makeText(this@RecruCrudActivity, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
+                finish()
+            } else {
+                Toast.makeText(this@RecruCrudActivity, getString(R.string.TextSaveError), Toast.LENGTH_SHORT).show()
             }
-            //RecruViewModel.save(item)
-        } else {
-            //RecruViewModel.update(item)
         }
-
-        Toast.makeText(this, getString(R.string.TextSaveSuccess), Toast.LENGTH_SHORT).show()
-        finish()
     }
 
     private fun doDelete() {
         val id = txtId.text.toString().trim()
         if (id.isEmpty()) return
         util.showDialogCondition(this, getString(R.string.TextDeleteQuestion)) {
-            //RecruViewModel.delete(id)
-            Toast.makeText(this, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
-            finish()
+            lifecycleScope.launch {
+                val success = viewModel.delete(id)
+                if (success) {
+                    Toast.makeText(this@RecruCrudActivity, getString(R.string.TextDeleteSuccess), Toast.LENGTH_SHORT).show()
+                    finish()
+                } else {
+                    Toast.makeText(this@RecruCrudActivity, getString(R.string.TextDeleteError), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 
     override fun onCreateOptionsMenu(menu: Menu?): Boolean {
-        menuInflater.inflate(R.menu.menu_list, menu)
+        menuInflater.inflate(R.menu.menu_crud, menu)
         return true
     }
 
