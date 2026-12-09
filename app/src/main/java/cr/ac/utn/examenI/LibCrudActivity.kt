@@ -74,9 +74,7 @@ class LibCrudActivity : AppCompatActivity() {
             txtRetDate.setText(util.formatDateTime(LocalDateTime.now().plusDays(7)))
         }
 
-        findViewById<Button>(R.id.btnSave).setOnClickListener { doSave() }
-        findViewById<Button>(R.id.btnDelete).setOnClickListener { doDelete() }
-        findViewById<Button>(R.id.btnCancel).setOnClickListener { finish() }
+
     }
 
     private fun loadExistingData(id: String) {

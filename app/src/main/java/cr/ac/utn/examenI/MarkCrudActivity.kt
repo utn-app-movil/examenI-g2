@@ -81,9 +81,7 @@ class MarkCrudActivity : AppCompatActivity() {
             txtEndDate.setText(util.formatDate(LocalDate.now().plusMonths(6)))
         }
 
-        findViewById<Button>(R.id.btnSave).setOnClickListener { doSave() }
-        findViewById<Button>(R.id.btnDelete).setOnClickListener { doDelete() }
-        findViewById<Button>(R.id.btnCancel).setOnClickListener { finish() }
+
     }
 
     private fun updateSpinner() {
