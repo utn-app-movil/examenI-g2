@@ -2,12 +2,13 @@ package cr.ac.utn.examenI.data.repository
 
 import cr.ac.utn.examenI.data.local.*
 import cr.ac.utn.examenI.data.remote.*
+import cr.ac.utn.examenI.data.remote.catalog.*
 import kotlinx.coroutines.flow.Flow
 
-class NotifRepository(private val dao: NotifDao, private val catalogDao: MasterCatalogDao, private val api: NotifApiService) {
-    fun getAllFlow(): Flow<List<NotifEntity>> = dao.getAllFlow()
-    suspend fun getById(id: String): NotifEntity? = dao.getById(id)
-    suspend fun fetchCatalog(): List<String> {
+class NotifRepository(private val dao: NotifDao, private val catalogDao: MasterCatalogDao, private val api: NotifApiService) : IBaseRepository<NotifEntity> {
+    override fun getAllFlow(): Flow<List<NotifEntity>> = dao.getAllFlow()
+    override suspend fun getById(id: String): NotifEntity? = dao.getById(id)
+    override suspend fun fetchCatalog(): List<String> {
         try {
             val response = api.getCatalog()
             val list = response.body()?.data?.priorities?.map { it.name } ?: emptyList()
@@ -18,13 +19,13 @@ class NotifRepository(private val dao: NotifDao, private val catalogDao: MasterC
         } catch (e: Exception) { e.printStackTrace() }
         return catalogDao.getByCategory("NOTIF_CATALOG").map { it.code }
     }
-    suspend fun syncList() {
+    override suspend fun syncList() {
         try {
             val response = api.getAll()
             if (response.isSuccessful && response.body()?.data != null) dao.upsertAll(response.body()!!.data!!)
         } catch (e: Exception) { e.printStackTrace() }
     }
-    suspend fun save(item: NotifEntity, isNew: Boolean): Boolean {
+    override suspend fun save(item: NotifEntity, isNew: Boolean): Boolean {
         try {
             val res = if (isNew) api.create(item) else api.update(item.recordId, item)
             val updated = res.body()?.data ?: item
@@ -32,7 +33,7 @@ class NotifRepository(private val dao: NotifDao, private val catalogDao: MasterC
             return true
         } catch (e: Exception) { e.printStackTrace(); dao.upsert(item); return true }
     }
-    suspend fun delete(id: String): Boolean {
+    override suspend fun delete(id: String): Boolean {
         try { api.delete(id) } catch (e: Exception) { e.printStackTrace() }
         dao.deleteById(id)
         return true

@@ -3,16 +3,14 @@ package cr.ac.utn.examenI.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import cr.ac.utn.examenI.data.local.*
-import cr.ac.utn.examenI.data.remote.ApiClient
-import cr.ac.utn.examenI.data.remote.TrainApiService
-import cr.ac.utn.examenI.data.repository.TrainRepository
+import cr.ac.utn.examenI.data.repository.IBaseRepository
+import cr.ac.utn.examenI.data.repository.RepositoryFactory
 import cr.ac.utn.examenI.domain.model.TrainModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class TrainViewModel(application: Application) : AndroidViewModel(application), IBaseViewModel<TrainModel> {
-    private val db = AppDatabase.getInstance(application)
-    val repository = TrainRepository(db.trainDao(), db.masterCatalogDao(), ApiClient.createService(TrainApiService::class.java))
+    val repository: IBaseRepository<TrainEntity> = RepositoryFactory.getTrainRepository(application)
 
     override val itemsFlow: Flow<List<TrainModel>> = repository.getAllFlow().map { list -> list.map { it.toDomain() } }
     override suspend fun getById(id: String): TrainModel? = repository.getById(id)?.toDomain()

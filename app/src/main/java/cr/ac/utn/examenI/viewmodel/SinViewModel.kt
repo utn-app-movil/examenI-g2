@@ -3,16 +3,14 @@ package cr.ac.utn.examenI.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import cr.ac.utn.examenI.data.local.*
-import cr.ac.utn.examenI.data.remote.ApiClient
-import cr.ac.utn.examenI.data.remote.SinApiService
-import cr.ac.utn.examenI.data.repository.SinRepository
+import cr.ac.utn.examenI.data.repository.IBaseRepository
+import cr.ac.utn.examenI.data.repository.RepositoryFactory
 import cr.ac.utn.examenI.domain.model.SinModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class SinViewModel(application: Application) : AndroidViewModel(application), IBaseViewModel<SinModel> {
-    private val db = AppDatabase.getInstance(application)
-    val repository = SinRepository(db.sinDao(), db.masterCatalogDao(), ApiClient.createService(SinApiService::class.java))
+    val repository: IBaseRepository<SinEntity> = RepositoryFactory.getSinRepository(application)
 
     override val itemsFlow: Flow<List<SinModel>> = repository.getAllFlow().map { list -> list.map { it.toDomain() } }
     override suspend fun getById(id: String): SinModel? = repository.getById(id)?.toDomain()

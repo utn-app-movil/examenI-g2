@@ -3,16 +3,14 @@ package cr.ac.utn.examenI.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import cr.ac.utn.examenI.data.local.*
-import cr.ac.utn.examenI.data.remote.ApiClient
-import cr.ac.utn.examenI.data.remote.ProdApiService
-import cr.ac.utn.examenI.data.repository.ProdRepository
+import cr.ac.utn.examenI.data.repository.IBaseRepository
+import cr.ac.utn.examenI.data.repository.RepositoryFactory
 import cr.ac.utn.examenI.domain.model.ProdModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class ProdViewModel(application: Application) : AndroidViewModel(application), IBaseViewModel<ProdModel> {
-    private val db = AppDatabase.getInstance(application)
-    val repository = ProdRepository(db.prodDao(), db.masterCatalogDao(), ApiClient.createService(ProdApiService::class.java))
+    val repository: IBaseRepository<ProdEntity> = RepositoryFactory.getProdRepository(application)
 
     override val itemsFlow: Flow<List<ProdModel>> = repository.getAllFlow().map { list -> list.map { it.toDomain() } }
     override suspend fun getById(id: String): ProdModel? = repository.getById(id)?.toDomain()

@@ -3,16 +3,14 @@ package cr.ac.utn.examenI.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import cr.ac.utn.examenI.data.local.*
-import cr.ac.utn.examenI.data.remote.ApiClient
-import cr.ac.utn.examenI.data.remote.CliApiService
-import cr.ac.utn.examenI.data.repository.CliRepository
+import cr.ac.utn.examenI.data.repository.IBaseRepository
+import cr.ac.utn.examenI.data.repository.RepositoryFactory
 import cr.ac.utn.examenI.domain.model.CliModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class CliViewModel(application: Application) : AndroidViewModel(application), IBaseViewModel<CliModel> {
-    private val db = AppDatabase.getInstance(application)
-    val repository = CliRepository(db.cliDao(), db.masterCatalogDao(), ApiClient.createService(CliApiService::class.java))
+    val repository: IBaseRepository<CliEntity> = RepositoryFactory.getCliRepository(application)
 
     override val itemsFlow: Flow<List<CliModel>> = repository.getAllFlow().map { list -> list.map { it.toDomain() } }
     override suspend fun getById(id: String): CliModel? = repository.getById(id)?.toDomain()

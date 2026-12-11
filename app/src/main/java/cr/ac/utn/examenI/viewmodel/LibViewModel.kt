@@ -3,16 +3,14 @@ package cr.ac.utn.examenI.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import cr.ac.utn.examenI.data.local.*
-import cr.ac.utn.examenI.data.remote.ApiClient
-import cr.ac.utn.examenI.data.remote.LibApiService
-import cr.ac.utn.examenI.data.repository.LibRepository
+import cr.ac.utn.examenI.data.repository.IBaseRepository
+import cr.ac.utn.examenI.data.repository.RepositoryFactory
 import cr.ac.utn.examenI.domain.model.LibModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class LibViewModel(application: Application) : AndroidViewModel(application), IBaseViewModel<LibModel> {
-    private val db = AppDatabase.getInstance(application)
-    val repository = LibRepository(db.libDao(), db.masterCatalogDao(), ApiClient.createService(LibApiService::class.java))
+    val repository: IBaseRepository<LibEntity> = RepositoryFactory.getLibRepository(application)
 
     override val itemsFlow: Flow<List<LibModel>> = repository.getAllFlow().map { list -> list.map { it.toDomain() } }
     override suspend fun getById(id: String): LibModel? = repository.getById(id)?.toDomain()

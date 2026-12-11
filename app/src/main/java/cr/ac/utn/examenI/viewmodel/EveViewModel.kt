@@ -3,16 +3,14 @@ package cr.ac.utn.examenI.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import cr.ac.utn.examenI.data.local.*
-import cr.ac.utn.examenI.data.remote.ApiClient
-import cr.ac.utn.examenI.data.remote.EveApiService
-import cr.ac.utn.examenI.data.repository.EveRepository
+import cr.ac.utn.examenI.data.repository.IBaseRepository
+import cr.ac.utn.examenI.data.repository.RepositoryFactory
 import cr.ac.utn.examenI.domain.model.EveModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class EveViewModel(application: Application) : AndroidViewModel(application), IBaseViewModel<EveModel> {
-    private val db = AppDatabase.getInstance(application)
-    val repository = EveRepository(db.eveDao(), db.masterCatalogDao(), ApiClient.createService(EveApiService::class.java))
+    val repository: IBaseRepository<EveEntity> = RepositoryFactory.getEveRepository(application)
 
     override val itemsFlow: Flow<List<EveModel>> = repository.getAllFlow().map { list -> list.map { it.toDomain() } }
     override suspend fun getById(id: String): EveModel? = repository.getById(id)?.toDomain()

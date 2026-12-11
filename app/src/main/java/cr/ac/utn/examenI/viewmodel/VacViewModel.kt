@@ -3,16 +3,14 @@ package cr.ac.utn.examenI.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import cr.ac.utn.examenI.data.local.*
-import cr.ac.utn.examenI.data.remote.ApiClient
-import cr.ac.utn.examenI.data.remote.VacApiService
-import cr.ac.utn.examenI.data.repository.VacRepository
+import cr.ac.utn.examenI.data.repository.IBaseRepository
+import cr.ac.utn.examenI.data.repository.RepositoryFactory
 import cr.ac.utn.examenI.domain.model.VacModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class VacViewModel(application: Application) : AndroidViewModel(application), IBaseViewModel<VacModel> {
-    private val db = AppDatabase.getInstance(application)
-    val repository = VacRepository(db.vacDao(), db.masterCatalogDao(), ApiClient.createService(VacApiService::class.java))
+    val repository: IBaseRepository<VacEntity> = RepositoryFactory.getVacRepository(application)
 
     override val itemsFlow: Flow<List<VacModel>> = repository.getAllFlow().map { list -> list.map { it.toDomain() } }
     override suspend fun getById(id: String): VacModel? = repository.getById(id)?.toDomain()
