@@ -4,7 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import cr.ac.utn.examenI.data.local.*
 import cr.ac.utn.examenI.data.repository.IBaseRepository
-import cr.ac.utn.examenI.data.repository.RepositoryFactory
+
 import cr.ac.utn.examenI.domain.model.EveModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
