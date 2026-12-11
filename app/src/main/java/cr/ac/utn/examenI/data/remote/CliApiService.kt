@@ -6,7 +6,7 @@ import retrofit2.http.*
 
 interface CliApiService {
     @GET("api/clients/catalog")
-    suspend fun getCatalog(): Response<ApiResponse<CatalogResponseDto>>
+    suspend fun getCatalog(): Response<ApiResponse<CliCatalogDto>>
     @GET("api/clients")
     suspend fun getAll(): Response<ApiResponse<List<CliEntity>>>
     @POST("api/clients")

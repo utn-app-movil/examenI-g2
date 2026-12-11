@@ -10,9 +10,11 @@ class EveRepository(private val dao: EveDao, private val catalogDao: MasterCatal
     suspend fun fetchCatalog(): List<String> {
         try {
             val response = api.getCatalog()
-            val list = response.body()?.data?.eventTypes ?: emptyList()
-            if (list.isNotEmpty()) catalogDao.upsertAll(list.map { MasterCatalogEntity(code = it, category = "EVE_CATALOG", description = it) })
-            if (list.isNotEmpty()) return list
+            val list = response.body()?.data?.venues?.map { it.name } ?: emptyList()
+            if (list.isNotEmpty()) {
+                catalogDao.upsertAll(list.map { MasterCatalogEntity(code = it, category = "EVE_CATALOG", description = it) })
+                return list
+            }
         } catch (e: Exception) { e.printStackTrace() }
         return catalogDao.getByCategory("EVE_CATALOG").map { it.code }
     }

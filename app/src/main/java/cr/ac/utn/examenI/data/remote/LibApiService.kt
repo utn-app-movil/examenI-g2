@@ -6,7 +6,7 @@ import retrofit2.http.*
 
 interface LibApiService {
     @GET("api/books/catalog")
-    suspend fun getCatalog(): Response<ApiResponse<CatalogResponseDto>>
+    suspend fun getCatalog(): Response<ApiResponse<LibCatalogDto>>
     @GET("api/books")
     suspend fun getAll(): Response<ApiResponse<List<LibEntity>>>
     @POST("api/books")

@@ -10,9 +10,11 @@ class FliRepository(private val dao: FliDao, private val catalogDao: MasterCatal
     suspend fun fetchCatalog(): List<String> {
         try {
             val response = api.getCatalog()
-            val list = response.body()?.data?.airports ?: emptyList()
-            if (list.isNotEmpty()) catalogDao.upsertAll(list.map { MasterCatalogEntity(code = it, category = "FLI_CATALOG", description = it) })
-            if (list.isNotEmpty()) return list
+            val list = response.body()?.data?.airports?.map { it.name } ?: emptyList()
+            if (list.isNotEmpty()) {
+                catalogDao.upsertAll(list.map { MasterCatalogEntity(code = it, category = "FLI_CATALOG", description = it) })
+                return list
+            }
         } catch (e: Exception) { e.printStackTrace() }
         return catalogDao.getByCategory("FLI_CATALOG").map { it.code }
     }

@@ -6,7 +6,7 @@ import retrofit2.http.*
 
 interface EveApiService {
     @GET("api/events/catalog")
-    suspend fun getCatalog(): Response<ApiResponse<CatalogResponseDto>>
+    suspend fun getCatalog(): Response<ApiResponse<EveCatalogDto>>
     @GET("api/events")
     suspend fun getAll(): Response<ApiResponse<List<EveEntity>>>
     @POST("api/events")

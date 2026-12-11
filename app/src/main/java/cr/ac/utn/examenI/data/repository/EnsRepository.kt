@@ -10,9 +10,11 @@ class EnsRepository(private val dao: EnsDao, private val catalogDao: MasterCatal
     suspend fun fetchCatalog(): List<String> {
         try {
             val response = api.getCatalog()
-            val list = response.body()?.data?.companies ?: emptyList()
-            if (list.isNotEmpty()) catalogDao.upsertAll(list.map { MasterCatalogEntity(code = it, category = "ENS_CATALOG", description = it) })
-            if (list.isNotEmpty()) return list
+            val list = response.body()?.data?.companies?.map { it.name } ?: emptyList()
+            if (list.isNotEmpty()) {
+                catalogDao.upsertAll(list.map { MasterCatalogEntity(code = it, category = "ENS_CATALOG", description = it) })
+                return list
+            }
         } catch (e: Exception) { e.printStackTrace() }
         return catalogDao.getByCategory("ENS_CATALOG").map { it.code }
     }

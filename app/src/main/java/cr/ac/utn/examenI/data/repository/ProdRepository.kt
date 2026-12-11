@@ -10,9 +10,11 @@ class ProdRepository(private val dao: ProdDao, private val catalogDao: MasterCat
     suspend fun fetchCatalog(): List<String> {
         try {
             val response = api.getCatalog()
-            val list = response.body()?.data?.categories ?: emptyList()
-            if (list.isNotEmpty()) catalogDao.upsertAll(list.map { MasterCatalogEntity(code = it, category = "PROD_CATALOG", description = it) })
-            if (list.isNotEmpty()) return list
+            val list = response.body()?.data?.targetCompanies?.map { it.name } ?: emptyList()
+            if (list.isNotEmpty()) {
+                catalogDao.upsertAll(list.map { MasterCatalogEntity(code = it, category = "PROD_CATALOG", description = it) })
+                return list
+            }
         } catch (e: Exception) { e.printStackTrace() }
         return catalogDao.getByCategory("PROD_CATALOG").map { it.code }
     }

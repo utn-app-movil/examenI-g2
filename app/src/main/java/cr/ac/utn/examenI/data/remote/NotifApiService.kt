@@ -6,7 +6,7 @@ import retrofit2.http.*
 
 interface NotifApiService {
     @GET("api/notifications/catalog")
-    suspend fun getCatalog(): Response<ApiResponse<CatalogResponseDto>>
+    suspend fun getCatalog(): Response<ApiResponse<NotifCatalogDto>>
     @GET("api/notifications")
     suspend fun getAll(): Response<ApiResponse<List<NotifEntity>>>
     @POST("api/notifications")

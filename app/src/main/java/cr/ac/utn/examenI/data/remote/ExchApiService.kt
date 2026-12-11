@@ -6,7 +6,7 @@ import retrofit2.http.*
 
 interface ExchApiService {
     @GET("api/exchanges/catalog")
-    suspend fun getCatalog(): Response<ApiResponse<CatalogResponseDto>>
+    suspend fun getCatalog(): Response<ApiResponse<ExchCatalogDto>>
     @GET("api/exchanges")
     suspend fun getAll(): Response<ApiResponse<List<ExchEntity>>>
     @POST("api/exchanges")

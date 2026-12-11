@@ -6,7 +6,7 @@ import retrofit2.http.*
 
 interface RecyApiService {
     @GET("api/recycling/catalog")
-    suspend fun getCatalog(): Response<ApiResponse<CatalogResponseDto>>
+    suspend fun getCatalog(): Response<ApiResponse<RecyCatalogDto>>
     @GET("api/recycling")
     suspend fun getAll(): Response<ApiResponse<List<RecyEntity>>>
     @POST("api/recycling")

@@ -6,7 +6,7 @@ import retrofit2.http.*
 
 interface EnsApiService {
     @GET("api/lab-tests/catalog")
-    suspend fun getCatalog(): Response<ApiResponse<CatalogResponseDto>>
+    suspend fun getCatalog(): Response<ApiResponse<EnsCatalogDto>>
     @GET("api/lab-tests")
     suspend fun getAll(): Response<ApiResponse<List<EnsEntity>>>
     @POST("api/lab-tests")

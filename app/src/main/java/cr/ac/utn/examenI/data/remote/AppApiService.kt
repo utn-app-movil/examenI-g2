@@ -6,7 +6,7 @@ import retrofit2.http.*
 
 interface AppApiService {
     @GET("api/appointments/catalog")
-    suspend fun getCatalog(): Response<ApiResponse<CatalogResponseDto>>
+    suspend fun getCatalog(): Response<ApiResponse<AppCatalogDto>>
     @GET("api/appointments")
     suspend fun getAll(): Response<ApiResponse<List<AppEntity>>>
     @POST("api/appointments")

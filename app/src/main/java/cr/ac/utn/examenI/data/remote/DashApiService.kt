@@ -6,7 +6,7 @@ import retrofit2.http.*
 
 interface DashApiService {
     @GET("api/dashboard/catalog")
-    suspend fun getCatalog(): Response<ApiResponse<CatalogResponseDto>>
+    suspend fun getCatalog(): Response<ApiResponse<DashCatalogDto>>
     @GET("api/dashboard")
     suspend fun getAll(): Response<ApiResponse<List<DashEntity>>>
     @POST("api/dashboard")

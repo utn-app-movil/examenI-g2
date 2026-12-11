@@ -10,11 +10,11 @@ class AppRepository(private val dao: AppDao, private val catalogDao: MasterCatal
     suspend fun fetchCatalog(): List<String> {
         try {
             val response = api.getCatalog()
-            val list = response.body()?.data?.specialties ?: response.body()?.data?.doctors ?: emptyList()
+            val list = response.body()?.data?.specialties?.map { it.name } ?: response.body()?.data?.doctors?.map { it.name } ?: emptyList()
             if (list.isNotEmpty()) {
                 catalogDao.upsertAll(list.map { MasterCatalogEntity(code = it, category = "APP_CATALOG", description = it) })
+                return list
             }
-            if (list.isNotEmpty()) return list
         } catch (e: Exception) { e.printStackTrace() }
         return catalogDao.getByCategory("APP_CATALOG").map { it.code }
     }

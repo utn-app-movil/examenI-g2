@@ -10,9 +10,11 @@ class RentRepository(private val dao: RentDao, private val catalogDao: MasterCat
     suspend fun fetchCatalog(): List<String> {
         try {
             val response = api.getCatalog()
-            val list = response.body()?.data?.statuses ?: emptyList()
-            if (list.isNotEmpty()) catalogDao.upsertAll(list.map { MasterCatalogEntity(code = it, category = "RENT_CATALOG", description = it) })
-            if (list.isNotEmpty()) return list
+            val list = response.body()?.data?.properties?.map { it.name } ?: emptyList()
+            if (list.isNotEmpty()) {
+                catalogDao.upsertAll(list.map { MasterCatalogEntity(code = it, category = "RENT_CATALOG", description = it) })
+                return list
+            }
         } catch (e: Exception) { e.printStackTrace() }
         return catalogDao.getByCategory("RENT_CATALOG").map { it.code }
     }

@@ -6,7 +6,7 @@ import retrofit2.http.*
 
 interface LicApiService {
     @GET("api/licenses/catalog")
-    suspend fun getCatalog(): Response<ApiResponse<CatalogResponseDto>>
+    suspend fun getCatalog(): Response<ApiResponse<LicCatalogDto>>
     @GET("api/licenses")
     suspend fun getAll(): Response<ApiResponse<List<LicEntity>>>
     @POST("api/licenses")

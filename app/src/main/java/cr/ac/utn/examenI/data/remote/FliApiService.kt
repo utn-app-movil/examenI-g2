@@ -6,7 +6,7 @@ import retrofit2.http.*
 
 interface FliApiService {
     @GET("api/flights/catalog")
-    suspend fun getCatalog(): Response<ApiResponse<CatalogResponseDto>>
+    suspend fun getCatalog(): Response<ApiResponse<FliCatalogDto>>
     @GET("api/flights")
     suspend fun getAll(): Response<ApiResponse<List<FliEntity>>>
     @POST("api/flights")

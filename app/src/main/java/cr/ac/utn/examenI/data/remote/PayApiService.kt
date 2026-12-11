@@ -6,7 +6,7 @@ import retrofit2.http.*
 
 interface PayApiService {
     @GET("api/payroll/catalog")
-    suspend fun getCatalog(): Response<ApiResponse<CatalogResponseDto>>
+    suspend fun getCatalog(): Response<ApiResponse<PayCatalogDto>>
     @GET("api/payroll")
     suspend fun getAll(): Response<ApiResponse<List<PayEntity>>>
     @POST("api/payroll")

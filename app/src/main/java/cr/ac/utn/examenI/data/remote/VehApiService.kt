@@ -6,7 +6,7 @@ import retrofit2.http.*
 
 interface VehApiService {
     @GET("api/vehicles/catalog")
-    suspend fun getCatalog(): Response<ApiResponse<CatalogResponseDto>>
+    suspend fun getCatalog(): Response<ApiResponse<VehCatalogDto>>
     @GET("api/vehicles")
     suspend fun getAll(): Response<ApiResponse<List<VehEntity>>>
     @POST("api/vehicles")

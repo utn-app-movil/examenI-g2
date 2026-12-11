@@ -5,14 +5,14 @@ import retrofit2.Response
 import retrofit2.http.*
 
 interface ShipApiService {
-    @GET("api/shipping/catalog")
-    suspend fun getCatalog(): Response<ApiResponse<CatalogResponseDto>>
-    @GET("api/shipping")
+    @GET("api/shipments/catalog")
+    suspend fun getCatalog(): Response<ApiResponse<ShipCatalogDto>>
+    @GET("api/shipments")
     suspend fun getAll(): Response<ApiResponse<List<ShipEntity>>>
-    @POST("api/shipping")
+    @POST("api/shipments")
     suspend fun create(@Body item: ShipEntity): Response<ApiResponse<ShipEntity>>
-    @PUT("api/shipping/{id}")
+    @PUT("api/shipments/{id}")
     suspend fun update(@Path("id") id: String, @Body item: ShipEntity): Response<ApiResponse<ShipEntity>>
-    @DELETE("api/shipping/{id}")
+    @DELETE("api/shipments/{id}")
     suspend fun delete(@Path("id") id: String): Response<ApiResponse<Unit>>
 }

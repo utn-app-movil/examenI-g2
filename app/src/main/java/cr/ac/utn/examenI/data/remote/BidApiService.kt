@@ -6,7 +6,7 @@ import retrofit2.http.*
 
 interface BidApiService {
     @GET("api/bids/catalog")
-    suspend fun getCatalog(): Response<ApiResponse<CatalogResponseDto>>
+    suspend fun getCatalog(): Response<ApiResponse<BidCatalogDto>>
     @GET("api/bids")
     suspend fun getAll(): Response<ApiResponse<List<BidEntity>>>
     @POST("api/bids")

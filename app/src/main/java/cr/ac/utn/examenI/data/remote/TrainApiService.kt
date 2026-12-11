@@ -5,14 +5,14 @@ import retrofit2.Response
 import retrofit2.http.*
 
 interface TrainApiService {
-    @GET("api/training/catalog")
-    suspend fun getCatalog(): Response<ApiResponse<CatalogResponseDto>>
-    @GET("api/training")
+    @GET("api/trainings/catalog")
+    suspend fun getCatalog(): Response<ApiResponse<TrainCatalogDto>>
+    @GET("api/trainings")
     suspend fun getAll(): Response<ApiResponse<List<TrainEntity>>>
-    @POST("api/training")
+    @POST("api/trainings")
     suspend fun create(@Body item: TrainEntity): Response<ApiResponse<TrainEntity>>
-    @PUT("api/training/{id}")
+    @PUT("api/trainings/{id}")
     suspend fun update(@Path("id") id: String, @Body item: TrainEntity): Response<ApiResponse<TrainEntity>>
-    @DELETE("api/training/{id}")
+    @DELETE("api/trainings/{id}")
     suspend fun delete(@Path("id") id: String): Response<ApiResponse<Unit>>
 }
