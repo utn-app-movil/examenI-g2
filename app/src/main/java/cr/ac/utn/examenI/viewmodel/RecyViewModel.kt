@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class RecyViewModel(application: Application) : AndroidViewModel(application), IBaseViewModel<RecyModel> {
-    val repository: IBaseRepository<RecyEntity> = RepositoryFactory.getRecyRepository(application)
+    lateinit var  repository: IBaseRepository<RecyEntity>
 
     override val itemsFlow: Flow<List<RecyModel>> = repository.getAllFlow().map { list -> list.map { it.toDomain() } }
     override suspend fun getById(id: String): RecyModel? = repository.getById(id)?.toDomain()

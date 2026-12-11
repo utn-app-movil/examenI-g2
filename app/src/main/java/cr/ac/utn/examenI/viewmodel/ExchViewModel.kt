@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class ExchViewModel(application: Application) : AndroidViewModel(application), IBaseViewModel<ExchModel> {
-    val repository: IBaseRepository<ExchEntity> = RepositoryFactory.getExchRepository(application)
+    lateinit var  repository: IBaseRepository<ExchEntity>
 
     override val itemsFlow: Flow<List<ExchModel>> = repository.getAllFlow().map { list -> list.map { it.toDomain() } }
     override suspend fun getById(id: String): ExchModel? = repository.getById(id)?.toDomain()

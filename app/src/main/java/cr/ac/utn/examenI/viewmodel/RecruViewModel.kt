@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class RecruViewModel(application: Application) : AndroidViewModel(application), IBaseViewModel<RecruModel> {
-    val repository: IBaseRepository<RecruEntity> = RepositoryFactory.getRecruRepository(application)
+    lateinit var  repository: IBaseRepository<RecruEntity>
 
     override val itemsFlow: Flow<List<RecruModel>> = repository.getAllFlow().map { list -> list.map { it.toDomain() } }
     override suspend fun getById(id: String): RecruModel? = repository.getById(id)?.toDomain()

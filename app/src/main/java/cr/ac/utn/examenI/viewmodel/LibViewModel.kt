@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class LibViewModel(application: Application) : AndroidViewModel(application), IBaseViewModel<LibModel> {
-    val repository: IBaseRepository<LibEntity> = RepositoryFactory.getLibRepository(application)
+    lateinit var  repository: IBaseRepository<LibEntity>
 
     override val itemsFlow: Flow<List<LibModel>> = repository.getAllFlow().map { list -> list.map { it.toDomain() } }
     override suspend fun getById(id: String): LibModel? = repository.getById(id)?.toDomain()

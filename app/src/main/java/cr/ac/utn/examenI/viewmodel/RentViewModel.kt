@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class RentViewModel(application: Application) : AndroidViewModel(application), IBaseViewModel<RentModel> {
-    val repository: IBaseRepository<RentEntity> = RepositoryFactory.getRentRepository(application)
+    lateinit var  repository: IBaseRepository<RentEntity>
 
     override val itemsFlow: Flow<List<RentModel>> = repository.getAllFlow().map { list -> list.map { it.toDomain() } }
     override suspend fun getById(id: String): RentModel? = repository.getById(id)?.toDomain()

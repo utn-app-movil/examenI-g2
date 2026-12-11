@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class NotifViewModel(application: Application) : AndroidViewModel(application), IBaseViewModel<NotifModel> {
-    val repository: IBaseRepository<NotifEntity> = RepositoryFactory.getNotifRepository(application)
+    lateinit var  repository: IBaseRepository<NotifEntity>
 
     override val itemsFlow: Flow<List<NotifModel>> = repository.getAllFlow().map { list -> list.map { it.toDomain() } }
     override suspend fun getById(id: String): NotifModel? = repository.getById(id)?.toDomain()

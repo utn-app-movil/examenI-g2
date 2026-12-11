@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class EnsViewModel(application: Application) : AndroidViewModel(application), IBaseViewModel<EnsModel> {
-    val repository: IBaseRepository<EnsEntity> = RepositoryFactory.getEnsRepository(application)
+    lateinit var  repository: IBaseRepository<EnsEntity>
 
     override val itemsFlow: Flow<List<EnsModel>> = repository.getAllFlow().map { list -> list.map { it.toDomain() } }
     override suspend fun getById(id: String): EnsModel? = repository.getById(id)?.toDomain()

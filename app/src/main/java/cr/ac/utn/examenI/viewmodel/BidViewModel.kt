@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class BidViewModel(application: Application) : AndroidViewModel(application), IBaseViewModel<BidModel> {
-    val repository: IBaseRepository<BidEntity> = RepositoryFactory.getBidRepository(application)
+    lateinit var  repository: IBaseRepository<BidEntity>
 
     override val itemsFlow: Flow<List<BidModel>> = repository.getAllFlow().map { list -> list.map { it.toDomain() } }
     override suspend fun getById(id: String): BidModel? = repository.getById(id)?.toDomain()

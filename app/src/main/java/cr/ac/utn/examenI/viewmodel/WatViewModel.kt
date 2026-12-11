@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class WatViewModel(application: Application) : AndroidViewModel(application), IBaseViewModel<WatModel> {
-    val repository: IBaseRepository<WatEntity> = RepositoryFactory.getWatRepository(application)
+    lateinit var repository: IBaseRepository<WatEntity>
 
     override val itemsFlow: Flow<List<WatModel>> = repository.getAllFlow().map { list -> list.map { it.toDomain() } }
     override suspend fun getById(id: String): WatModel? = repository.getById(id)?.toDomain()

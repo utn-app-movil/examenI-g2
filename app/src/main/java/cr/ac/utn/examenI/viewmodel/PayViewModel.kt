@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class PayViewModel(application: Application) : AndroidViewModel(application), IBaseViewModel<PayModel> {
-    val repository: IBaseRepository<PayEntity> = RepositoryFactory.getPayRepository(application)
+    lateinit var  repository: IBaseRepository<PayEntity>
 
     override val itemsFlow: Flow<List<PayModel>> = repository.getAllFlow().map { list -> list.map { it.toDomain() } }
     override suspend fun getById(id: String): PayModel? = repository.getById(id)?.toDomain()

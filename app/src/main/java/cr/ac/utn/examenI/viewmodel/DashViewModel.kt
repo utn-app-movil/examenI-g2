@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 class DashViewModel(application: Application) : AndroidViewModel(application), IBaseViewModel<DashModel> {
-    val repository: IBaseRepository<DashEntity> = RepositoryFactory.getDashRepository(application)
+    lateinit var  repository: IBaseRepository<DashEntity>
 
     override val itemsFlow: Flow<List<DashModel>> = repository.getAllFlow().map { list -> list.map { it.toDomain() } }
     override suspend fun getById(id: String): DashModel? = repository.getById(id)?.toDomain()
