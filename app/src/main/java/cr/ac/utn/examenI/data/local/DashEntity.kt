@@ -6,46 +6,46 @@ import cr.ac.utn.examenI.domain.model.DashModel
 
 @Entity(tableName = "tbl_dashboard")
 data class DashEntity(
-    @PrimaryKey val recordId: String,
-    val id: String,
-    val name: String,
-    val firstName: String,
-    val lastName: String,
-    val phone: Int,
-    val email: String,
-    val address: String,
-    val contributionsTotal: Double,
-    val month: Int,
-    val year: Int,
-    val createdBy: String
+    @PrimaryKey val recordId: String = "",
+    val id: String = "",
+    val name: String = "",
+    val firstName: String = "",
+    val lastName: String = "",
+    val phone: Int = 0,
+    val email: String = "",
+    val address: String = "",
+    val contributionsTotal: Double = 0.0,
+    val month: Int = 1,
+    val year: Int = 2025,
+    val createdBy: String = ""
 ) {
     fun toDomain() = DashModel(
-        recordId = recordId,
-        id = id,
-        name = name,
-        firstName = firstName,
-        lastName = lastName,
-        phone = phone,
-        email = email,
-        address = address,
-        contributionsTotal = contributionsTotal,
-        month = month,
-        year = year,
-        createdBy = createdBy
+        recordId = recordId ?: id ?: "",
+        id = id ?: recordId ?: "",
+        name = name ?: "",
+        firstName = firstName ?: "",
+        lastName = lastName ?: "",
+        phone = phone ?: 0,
+        email = email ?: "",
+        address = address ?: "",
+        contributionsTotal = contributionsTotal ?: 0.0,
+        month = month ?: 1,
+        year = year ?: 2025,
+        createdBy = createdBy ?: ""
     )
 }
 
 fun DashModel.toEntity() = DashEntity(
-    recordId = if (recordId.isNotEmpty()) recordId else id,
-    id = id,
-    name = name,
-    firstName = firstName,
-    lastName = lastName,
+    recordId = if (!recordId.isNullOrEmpty()) recordId else (id ?: ""),
+    id = id ?: "",
+    name = name ?: "",
+    firstName = firstName ?: "",
+    lastName = lastName ?: "",
     phone = phone,
-    email = email,
-    address = address,
+    email = email ?: "",
+    address = address ?: "",
     contributionsTotal = contributionsTotal,
     month = month,
     year = year,
-    createdBy = createdBy
+    createdBy = createdBy ?: ""
 )
