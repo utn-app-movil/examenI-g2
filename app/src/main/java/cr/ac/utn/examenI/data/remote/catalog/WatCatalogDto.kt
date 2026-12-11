@@ -1,4 +1,8 @@
-package cr.ac.utn.examenI.data.remote
+package cr.ac.utn.examenI.data.remote.catalog
+
+import cr.ac.utn.examenI.data.remote.CantonDto
+import cr.ac.utn.examenI.data.remote.DistrictDto
+import cr.ac.utn.examenI.data.remote.ProvinceDto
 
 data class M3RateDto(val province: String = "", val ratePerM3: Double = 0.0)
 

@@ -1,4 +1,4 @@
-package cr.ac.utn.examenI.data.remote
+package cr.ac.utn.examenI.data.remote.catalog
 
 data class AirportDto(val code: String = "", val name: String = "", val city: String = "", val country: String = "")
 data class AirlineDto(val code: String = "", val name: String = "")

@@ -1,4 +1,4 @@
-package cr.ac.utn.examenI.data.remote
+package cr.ac.utn.examenI.data.remote.catalog
 
 data class VaccineDto(val id: String = "", val name: String = "", val totalDoses: Int = 0)
 data class BoosterIntervalDto(val vaccine: String = "", val months: Int = 0)

@@ -1,4 +1,4 @@
-package cr.ac.utn.examenI.data.remote
+package cr.ac.utn.examenI.data.remote.catalog
 
 data class DrugDto(val id: String = "", val name: String = "")
 

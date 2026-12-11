@@ -1,4 +1,4 @@
-package cr.ac.utn.examenI.data.remote
+package cr.ac.utn.examenI.data.remote.catalog
 
 data class RecyclableMaterialDto(val id: String = "", val name: String = "")
 data class PointsPerKgDto(val material: String = "", val points: Int = 0)

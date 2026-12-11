@@ -1,4 +1,4 @@
-package cr.ac.utn.examenI.data.remote
+package cr.ac.utn.examenI.data.remote.catalog
 
 data class SinpeLimitDto(val code: String = "", val description: String = "", val amount: Double = 0.0)
 
