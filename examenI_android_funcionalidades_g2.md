@@ -1,4 +1,4 @@
-# Proyecto Android: Desarrollo de funcionalidades CRUD
+# Proyecto Android: Desarrollo de funcionalidades CRUD (Grupo 2)
 
 ## 1. Instrucciones generales
 
@@ -10,6 +10,7 @@
    - Describir lo implementado.
    - Adjuntar capturas de la aplicación funcionando en emulador o dispositivo y evidencias del debugging utilizado para encontrar errores.
    - Explicar los errores encontrados y sus soluciones.
+   - Si identifica malas prácticas que requieran modificar archivos restringidos, describirlas y proponer los cambios necesarios **sin realizarlos**.
 6. Respetar el prefijo asignado en Activities, clases y objetos XML (layouts, TextViews, Buttons, etc.).
 
 ## 2. Lineamientos técnicos
@@ -17,6 +18,7 @@
 - No modificar `AndroidManifest.xml`, `MainActivity`, recursos `strings`, menú ni utilidades (`util`) del proyecto base.
 - Se pueden crear clases nuevas relacionadas con el escenario y modificar las Activities y layouts correspondientes.
 - No modificar `Person`, `Identifier`, `IRepository` ni `MemoryManager`.
+- **No crear nuevos repositorios (`Repository`) ni nuevas implementaciones de `MemoryManager`.**
 - Los `ViewModel` deben utilizar `MemoryManager`.
 - Las entidades deben heredar de la clase abstracta `Identifier`.
 - Si una mala práctica requiere modificar un archivo restringido, documentarla y explicar la solución sin modificarlo.
@@ -34,38 +36,38 @@
 
 | N.º | Funcionalidad | Prefijo | Branch |
 |---:|---|---|---|
-| 1 | Citas médicas | `app_` | `pablo-aguero` |
-| 2 | Control de vacunación | `vac_` | `carlos` |
-| 3 | Renovación de licencias | `lic_` | `jose-andres` |
-| 4 | Control de enfermería | `med_` | `luis-blandon` |
-| 5 | Gestión de clientes | `cli_` | `c-bonilla` |
-| 6 | Registro de vuelos | `fli_` | `b-conejo` |
-| 7 | Alquiler de vehículos | `rent_` | `yordi` |
-| 8 | Eventos culturales | `eve_` | `isaac` |
-| 9 | Farmacia | `pha_` | `jeremy` |
-| 10 | Reclutamiento | `recru_` | `mario` |
-| 11 | Subastas | `bid_` | `krystal` |
-| 12 | SINPE Móvil | `sin_` | `esmeralda` |
-| 13 | Nómina | `pay_` | `sharon` |
-| 14 | Inventario | `inv_` | `bryan` |
-| 15 | Naviera | `ship_` | `maria` |
-| 16 | Biblioteca | `lib_` | `f-quiros` |
-| 17 | Tipo de cambio | `exch_` | `yul-reyes` |
-| 18 | Capacitación | `train_` | `jp-rios` |
-| 19 | Servicio de correo | `notif_` | `nailea` |
-| 20 | Contribution Dashboard | `dash_` | `kristel` |
-| 21 | Seguros médicos | `payen_` | `allen` |
-| 22 | Campañas de marketing | `mark_` | `diana` |
-| 23 | Pólizas empresariales | `ens_` | `jimena` |
-| 24 | Autonomía de vehículos | `veh_` | `saray` |
-| 25 | Órdenes de producción | `prod_` | `jordan` |
+| 1 | Citas médicas | `app_` | `vernon` |
+| 2 | Control de vacunación | `vac_` | `justin` |
+| 3 | Renovación de licencias | `lic_` | `Eliana` |
+| 4 | Control de enfermería | `med_` | `luis-diaz` |
+| 5 | Gestión de clientes | `cli_` | `minor` |
+| 6 | Registro de vuelos | `fli_` | `julian` |
+| 7 | Alquiler de vehículos | `rent_` | `jose` |
+| 8 | Eventos culturales | `eve_` | `daniel` |
+| 9 | Farmacia | `pha_` | `ariana` |
+| 10 | Reclutamiento | `recru_` | `stacy` |
+| 11 | Subastas | `bid_` | `derian` |
+| 12 | SINPE Móvil | `sin_` | `josue` |
+| 13 | Nómina | `pay_` | `clarence` |
+| 14 | Inventario | `inv_` | `alison` |
+| 15 | Naviera | `ship_` | `cristopher` |
+| 16 | Biblioteca | `lib_` | `ana` |
+| 17 | Tipo de cambio | `exch_` | `Angie` |
+| 18 | Capacitación | `train_` | `siany` |
+| 19 | Servicio de correo | `notif_` | `gerson` |
+| 20 | Contribution Dashboard | `dash_` | `marcos` |
+| 21 | Seguros médicos | `payen_` | `abdiel` |
+| 22 | Campañas de marketing | `mark_` | `juan` |
+| 23 | Pólizas empresariales | `ens_` | `wagner` |
+| 24 | Autonomía de vehículos | `veh_` | *No asignado* |
+| 25 | Órdenes de producción | `prod_` | *No asignado* |
 | 26 | Calidad del agua | `wat_` | *No asignado* |
 
 ## 5. Descripción de funcionalidades
 
 ### 1. Citas médicas
 **Prefijo:** `app_`  
-**Branch:** `pablo-aguero`
+**Branch:** `vernon`
 
 - **Descripción:** Agendar citas de pacientes.
 - **Datos:** Información y contacto del paciente, nombre del médico, especialidad, fecha y hora.
@@ -74,7 +76,7 @@
 
 ### 2. Control de vacunación
 **Prefijo:** `vac_`  
-**Branch:** `carlos`
+**Branch:** `justin`
 
 - **Descripción:** Registrar vacunas aplicadas durante una campaña.
 - **Datos:** Paciente, tipo de vacuna, sede, fecha y hora.
@@ -82,7 +84,7 @@
 
 ### 3. Renovación de licencias
 **Prefijo:** `lic_`  
-**Branch:** `jose-andres`
+**Branch:** `Eliana`
 
 - **Descripción:** Controlar licencias renovadas.
 - **Datos:** Usuario, tipo de licencia, código de dictamen médico, puntaje actual, fecha y hora de renovación.
@@ -90,7 +92,7 @@
 
 ### 4. Control de enfermería
 **Prefijo:** `med_`  
-**Branch:** `luis-blandon`
+**Branch:** `luis-diaz`
 
 - **Descripción:** Registrar pacientes atendidos por enfermería.
 - **Datos:** Paciente, presión arterial, peso, altura, oxigenación, fecha y hora de atención.
@@ -98,7 +100,7 @@
 
 ### 5. Gestión de clientes
 **Prefijo:** `cli_`  
-**Branch:** `c-bonilla`
+**Branch:** `minor`
 
 - **Descripción:** Registrar clientes corporativos.
 - **Datos:** Empresa, cédula jurídica, dirección (provincia, cantón y distrito) y servicios contratados.
@@ -107,7 +109,7 @@
 
 ### 6. Registro de vuelos
 **Prefijo:** `fli_`  
-**Branch:** `b-conejo`
+**Branch:** `julian`
 
 - **Descripción:** Registrar reservas de vuelos por persona.
 - **Datos:** Datos personales, país de origen, país de destino, número de vuelo, fecha y hora.
@@ -116,7 +118,7 @@
 
 ### 7. Alquiler de vehículos
 **Prefijo:** `rent_`  
-**Branch:** `yordi`
+**Branch:** `jose`
 
 - **Descripción:** Registrar clientes que alquilan vehículos.
 - **Datos:** Datos personales, tipo de vehículo, placa, kilometraje y licencia del conductor.
@@ -124,7 +126,7 @@
 
 ### 8. Eventos culturales
 **Prefijo:** `eve_`  
-**Branch:** `isaac`
+**Branch:** `daniel`
 
 - **Descripción:** Registrar estudiantes asistentes a eventos culturales.
 - **Datos:** Información personal, institución, lugar, fecha y hora del evento, asiento y tipo de evento.
@@ -133,7 +135,7 @@
 
 ### 9. Farmacia
 **Prefijo:** `pha_`  
-**Branch:** `jeremy`
+**Branch:** `ariana`
 
 - **Descripción:** Registrar compras de medicamentos por pacientes.
 - **Datos:** Paciente, medicamentos, monto total, fecha y hora de compra.
@@ -142,7 +144,7 @@
 
 ### 10. Reclutamiento
 **Prefijo:** `recru_`  
-**Branch:** `mario`
+**Branch:** `stacy`
 
 - **Descripción:** Registrar postulaciones de personas en una feria de empleo.
 - **Datos:** Persona, provincia, cantón, distrito, empresa, roles de interés, pretensión salarial, años de experiencia, fecha y hora.
@@ -151,7 +153,7 @@
 
 ### 11. Subastas
 **Prefijo:** `bid_`  
-**Branch:** `krystal`
+**Branch:** `derian`
 
 - **Descripción:** Registrar pujas por artículos.
 - **Datos:** Persona, fecha y hora, monto, código y descripción del artículo, indicador de adjudicación.
@@ -160,7 +162,7 @@
 
 ### 12. SINPE Móvil
 **Prefijo:** `sin_`  
-**Branch:** `esmeralda`
+**Branch:** `josue`
 
 - **Descripción:** Registrar transferencias SINPE Móvil.
 - **Datos:** Persona de origen, teléfono y nombre del destinatario, monto, descripción, fecha y hora.
@@ -168,7 +170,7 @@
 
 ### 13. Nómina
 **Prefijo:** `pay_`  
-**Branch:** `sharon`
+**Branch:** `clarence`
 
 - **Descripción:** Registrar información para pagos de salarios.
 - **Datos:** Empleado, número de empleado, puesto, salario, cuenta IBAN, mes de pago y banco.
@@ -177,7 +179,7 @@
 
 ### 14. Inventario
 **Prefijo:** `inv_`  
-**Branch:** `bryan`
+**Branch:** `alison`
 
 - **Descripción:** Registrar ingresos de productos al inventario.
 - **Datos:** Persona responsable (ID, nombre y correo), código y nombre del producto, cantidad, fecha y hora, proveedor y costo unitario.
@@ -186,7 +188,7 @@
 
 ### 15. Naviera
 **Prefijo:** `ship_`  
-**Branch:** `maria`
+**Branch:** `cristopher`
 
 - **Descripción:** Registrar mantenimiento de contenedores.
 - **Datos:** Número de contenedor, persona responsable, fecha y hora, tipo (húmedo o seco), temperatura, peso y producto.
@@ -195,7 +197,7 @@
 
 ### 16. Biblioteca
 **Prefijo:** `lib_`  
-**Branch:** `f-quiros`
+**Branch:** `ana`
 
 - **Descripción:** Registrar reservas de libros.
 - **Datos:** Estudiante, libros, fecha y hora de reserva, fecha de devolución y sede.
@@ -204,7 +206,7 @@
 
 ### 17. Tipo de cambio
 **Prefijo:** `exch_`  
-**Branch:** `yul-reyes`
+**Branch:** `Angie`
 
 - **Descripción:** Registrar cambios de dólares a colones o de colones a dólares.
 - **Datos:** Persona, fecha y hora, valor del tipo de cambio, monto, dirección del cambio y entidad bancaria.
@@ -213,7 +215,7 @@
 
 ### 18. Capacitación
 **Prefijo:** `train_`  
-**Branch:** `jp-rios`
+**Branch:** `siany`
 
 - **Descripción:** Registrar personas inscritas en cursos.
 - **Datos:** Persona, cursos y fecha en que recibirá los cursos.
@@ -222,7 +224,7 @@
 
 ### 19. Servicio de correo
 **Prefijo:** `notif_`  
-**Branch:** `nailea`
+**Branch:** `gerson`
 
 - **Descripción:** Registrar notificaciones por correo electrónico.
 - **Datos:** Remitente, mensaje, título, fecha de envío, CC, CCO y destinatarios.
@@ -231,7 +233,7 @@
 
 ### 20. Contribution Dashboard
 **Prefijo:** `dash_`  
-**Branch:** `kristel`
+**Branch:** `marcos`
 
 - **Descripción:** Registrar contribuciones mensuales por persona para un dashboard.
 - **Datos:** Persona, total numérico de contribuciones, día, mes y año.
@@ -239,7 +241,7 @@
 
 ### 21. Seguros médicos
 **Prefijo:** `payen_`  
-**Branch:** `allen`
+**Branch:** `abdiel`
 
 - **Descripción:** Registrar solicitudes de reembolso; una persona puede presentar varias solicitudes.
 - **Datos:** Persona (ID, nombre, correo), especialidad, fecha y hora de cita y solicitud, monto de cita, monto total de medicamentos y medicamentos recetados.
@@ -248,7 +250,7 @@
 
 ### 22. Campañas de marketing
 **Prefijo:** `mark_`  
-**Branch:** `diana`
+**Branch:** `juan`
 
 - **Descripción:** Registrar campañas de marketing.
 - **Datos:** Código, nombre, presupuesto, fechas de inicio y fin, canal, responsable y provincia.
@@ -257,7 +259,7 @@
 
 ### 23. Pólizas empresariales
 **Prefijo:** `ens_`  
-**Branch:** `jimena`
+**Branch:** `wagner`
 
 - **Descripción:** Registrar pólizas de seguro empresarial.
 - **Datos:** Número de póliza, empresa, tipo de seguro, fechas de inicio y vencimiento, prima.
@@ -266,7 +268,7 @@
 
 ### 24. Autonomía de vehículos
 **Prefijo:** `veh_`  
-**Branch:** `saray`
+**Branch:** *No asignado*
 
 - **Descripción:** Registrar autonomía estimada tras cada carga completa.
 - **Datos:** ID vehículo, fecha de carga, autonomía (km), porcentaje inicial y final de batería, marca, propietario y tipo de vehículo.
@@ -275,7 +277,7 @@
 
 ### 25. Órdenes de producción
 **Prefijo:** `prod_`  
-**Branch:** `jordan`
+**Branch:** *No asignado*
 
 - **Descripción:** Registrar órdenes de producción.
 - **Datos:** Número de orden, productos, cantidad, fechas de inicio y entrega, empresa destinataria.
@@ -284,7 +286,7 @@
 
 ### 26. Calidad del agua
 **Prefijo:** `wat_`  
-**Branch:** *Pendiente de asignación*
+**Branch:** *No asignado*
 
 - **Descripción:** Registrar mediciones de calidad del agua.
 - **Datos:** ID NIS, fecha, nivel de pH, turbidez, contaminantes detectados y datos del propietario.
@@ -302,6 +304,7 @@
 - [ ] `ViewModel` utiliza `MemoryManager`.
 - [ ] Entidades heredan de `Identifier`.
 - [ ] No se modificaron archivos restringidos.
+- [ ] No se crearon nuevos repositorios ni clases `MemoryManager`.
 
 ### Control de versiones
 - [ ] Branch creado desde `development`.
@@ -315,4 +318,4 @@
 - [ ] Explicación de errores y soluciones.
 - [ ] Documentación de malas prácticas que requieren cambios restringidos, si aplica.
 
-> **Nota:** La funcionalidad 26 no tiene branch asignado en el texto original.
+> **Nota:** Las funcionalidades 24, 25 y 26 no tienen branch asignado en el texto proporcionado para el grupo 2.
